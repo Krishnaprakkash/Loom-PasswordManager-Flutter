@@ -48,12 +48,15 @@ class BackupService {
       dialogTitle: 'Save Encrypted Backup',
       fileName:
           'vault-backup-${DateTime.now().millisecondsSinceEpoch}.json',
-      bytes: utf8.encode(backup),
     );
 
     if (path == null) throw Exception('Export cancelled');
+
+    final file = File(path);
+    await file.writeAsString(backup);
     return path;
   }
+  
 
   Future<int> importBackup({
     required String password,

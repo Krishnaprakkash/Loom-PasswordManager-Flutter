@@ -6,7 +6,7 @@ class AppDatabase {
 
   static Future<Database> instance() async {
     if (_db != null) return _db!;
-    final dir = await getApplicationDocumentsDirectory();
+    final dir = await getApplicationSupportDirectory();
     final db = sqlite3.open('${dir.path}/vault.db');
     db.execute('''
       CREATE TABLE IF NOT EXISTS vault_items (

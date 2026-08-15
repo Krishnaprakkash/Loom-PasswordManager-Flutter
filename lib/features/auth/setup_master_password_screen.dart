@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/crypto/sodium_provider.dart';
 import '../vault/services/vault_setup_service.dart';
-import '../vault/services/unlock_service.dart';
-import '../../core/crypto/secure_cache_service.dart';
 
 class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
   const SetupMasterPasswordScreen({super.key});
