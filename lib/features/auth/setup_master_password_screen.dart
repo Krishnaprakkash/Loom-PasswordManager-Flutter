@@ -38,20 +38,26 @@ class _SetupMasterPasswordScreenState
     try {
       final crypto = await ref.read(cryptoServiceProvider.future);
       final setupService = VaultSetupService(crypto);
-      await setupService.setupNewUser(_passwordController.text);
-
-      final unlockService = UnlockService(crypto);
-      final result = await unlockService.unlock(_passwordController.text);
-
-      await SecureCacheService().cacheSession(
-        identityKeyPair: result.identityKeyPair,
-        vaultKey: result.vaultKey,
-        vaultId: result.vaultId,
-      );
+      await setupService.setupIdentityOnly(_passwordController.text);
 
       if (!mounted) return;
-      Navigator.of(context)
-          .pushReplacementNamed('/setup-pin', arguments: result);
+      await showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Setup complete'),
+          content: const Text(
+            'Ask an existing family member to add you to the vault, then log back in.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed('/login');
     } catch (e) {
       setState(() => _error = 'Setup failed: $e');
     } finally {

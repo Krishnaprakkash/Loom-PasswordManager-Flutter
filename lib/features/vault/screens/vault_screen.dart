@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/decrypted_vault_item.dart';
 import '../repositories/vault_items_repository.dart';
+import '../repositories/local_vault_items_repository.dart';
 import '../services/unlock_service.dart';
+import '../services/vault_sync_service.dart';
 import '../../../core/crypto/sodium_provider.dart';
+import 'view_item_screen.dart';
 
 class VaultScreen extends ConsumerStatefulWidget {
   const VaultScreen({super.key});
@@ -17,6 +20,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   List<DecryptedVaultItem> _items = [];
   List<DecryptedVaultItem> _filtered = [];
   bool _loading = true;
+  bool _syncing = false;
   String? _error;
   UnlockResult? _unlock;
 
@@ -37,23 +41,68 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   }
 
   Future<void> _load(UnlockResult unlock) async {
+    final localRepo = LocalVaultItemsRepository();
+    final crypto = await ref.read(cryptoServiceProvider.future);
+    final remoteRepo = VaultItemsRepository(Supabase.instance.client, crypto);
+    final sync = VaultSyncService(localRepo, remoteRepo);
+
     try {
-      final crypto = await ref.read(cryptoServiceProvider.future);
-      final repo = VaultItemsRepository(Supabase.instance.client, crypto);
-      final encrypted = await repo.fetchEncryptedItems(unlock.vaultId);
-      final items = repo.decryptAll(encrypted, unlock.vaultKey);
-      items.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      final cached = await sync.loadDecrypted(unlock.vaultId, unlock.vaultKey);
       setState(() {
-        _items = items;
-        _filtered = items;
+        _items = cached;
+        _filtered = cached;
         _loading = false;
       });
+    } catch (_) {}
+
+    try {
+      await sync.pushPending(unlock.vaultId);
+      await sync.pullRemote(unlock.vaultId);
+      final fresh = await sync.loadDecrypted(unlock.vaultId, unlock.vaultKey);
+      if (mounted) {
+        setState(() {
+          _items = fresh;
+          _filtered = fresh;
+          _loading = false;
+        });
+      }
     } catch (e, st) {
-      debugPrint('Vault load error: $e\n$st');
-      setState(() {
-        _error = 'Failed to load vault items';
-        _loading = false;
-      });
+      debugPrint('Sync error: $e\n$st');
+      if (_items.isEmpty && mounted) {
+        setState(() {
+          _error = 'Failed to load vault items';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _sync() async {
+    if (_unlock == null) return;
+    setState(() => _syncing = true);
+    final localRepo = LocalVaultItemsRepository();
+    final crypto = await ref.read(cryptoServiceProvider.future);
+    final remoteRepo = VaultItemsRepository(Supabase.instance.client, crypto);
+    final sync = VaultSyncService(localRepo, remoteRepo);
+    try {
+      await sync.pushPending(_unlock!.vaultId);
+      await sync.pullRemote(_unlock!.vaultId);
+      final fresh =
+          await sync.loadDecrypted(_unlock!.vaultId, _unlock!.vaultKey);
+      if (mounted) {
+        setState(() {
+          _items = fresh;
+          _filtered = fresh;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sync failed — check connection')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _syncing = false);
     }
   }
 
@@ -68,7 +117,38 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Vault')),
+      appBar: AppBar(
+        title: const Text('Vault'),
+        actions: [
+          IconButton(
+            icon: _syncing
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync),
+            onPressed: _syncing ? null : _sync,
+          ),
+          IconButton(
+            icon: const Icon(Icons.person_add),
+            onPressed: () {
+              if (_unlock != null) {
+                Navigator.of(context)
+                    .pushNamed('/add-family-member', arguments: _unlock);
+              }
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.settings),
+            onPressed: () {
+              if (_unlock != null) {
+                Navigator.of(context).pushNamed('/settings', arguments: _unlock);
+              }
+            },
+          ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -96,8 +176,18 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                                 return ListTile(
                                   title: Text(item.title),
                                   subtitle: Text(item.username),
-                                  onTap: () {
-                                    // TODO next: /view-item route
+                                  onTap: () async {
+                                    final changed =
+                                        await Navigator.of(context).pushNamed(
+                                      '/view-item',
+                                      arguments: ViewItemArgs(
+                                        item: item,
+                                        unlock: _unlock!,
+                                      ),
+                                    );
+                                    if (changed == true && _unlock != null) {
+                                      _load(_unlock!);
+                                    }
                                   },
                                 );
                               },

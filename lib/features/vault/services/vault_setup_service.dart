@@ -49,4 +49,23 @@ class VaultSetupService {
       'wrapped_vault_key': base64Encode(sealed),
     });
   }
+
+  /// For family members joining an EXISTING vault. No vault is created.
+  Future<void> setupIdentityOnly(String masterPassword) async {
+    final userId = client.auth.currentUser!.id;
+
+    final salt = crypto.generateSalt();
+    final masterKey = crypto.deriveMasterKey(masterPassword, salt);
+    final identityKeyPair = crypto.generateIdentityKeyPair();
+    final wrapped =
+        crypto.wrapPrivateKey(identityKeyPair.secretKey, masterKey);
+
+    await client.from('user_keys').insert({
+      'user_id': userId,
+      'public_key': base64Encode(identityKeyPair.publicKey),
+      'wrapped_private_key': base64Encode(wrapped.ciphertext),
+      'private_key_nonce': base64Encode(wrapped.nonce),
+      'kdf_salt': base64Encode(salt),
+    });
+  }
 }

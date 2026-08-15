@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:password_vault/features/vault/screens/add_family_member_screen.dart';
+import 'package:password_vault/features/vault/screens/add_item_screen.dart';
+import 'package:password_vault/features/vault/screens/edit_item_screen.dart';
+import 'package:password_vault/features/vault/screens/settings_screen.dart';
+import 'package:password_vault/features/vault/screens/view_item_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/network/supabase_config.dart';
 import 'app/splash_screen.dart';
@@ -35,6 +40,11 @@ class PasswordVaultApp extends StatelessWidget {
         '/setup-pin': (context) => const PinSetupScreen(),
         '/pin-unlock': (context) => const PinUnlockScreen(),
         '/vault': (context) => const VaultScreen(),
+        '/add-item': (context) => const AddItemScreen(),
+        '/view-item': (context) => const ViewItemScreen(),
+        '/edit-item': (context) => const EditItemScreen(),
+        '/add-family-member': (context) => const AddFamilyMemberScreen(),
+        '/settings': (context) => const SettingsScreen(),
       },
     );
   }
