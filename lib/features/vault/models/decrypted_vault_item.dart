@@ -4,6 +4,7 @@ class DecryptedVaultItem {
   final String username;
   final String password;
   final String notes;
+  final List<String> tags;
 
   DecryptedVaultItem({
     required this.id,
@@ -11,6 +12,7 @@ class DecryptedVaultItem {
     required this.username,
     required this.password,
     required this.notes,
+    this.tags = const [],
   });
 
   bool matches(String query) {
@@ -19,4 +21,6 @@ class DecryptedVaultItem {
         username.toLowerCase().contains(q) ||
         notes.toLowerCase().contains(q);
   }
+
+  bool hasTag(String tag) => tags.contains(tag);
 }

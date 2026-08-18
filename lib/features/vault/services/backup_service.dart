@@ -29,6 +29,7 @@ class BackupService {
               'u': i.username,
               'p': i.password,
               'n': i.notes,
+              'g': i.tags,
             })
         .toList());
 
@@ -97,6 +98,7 @@ class BackupService {
         'u': map['u'],
         'p': map['p'],
         'n': map['n'],
+        'g': map['g'] ?? [],
       });
       final encrypted = crypto.encryptItem(plaintext, unlock.vaultKey);
       final item = VaultItem(

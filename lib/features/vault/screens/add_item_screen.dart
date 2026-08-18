@@ -9,6 +9,7 @@ import '../models/vault_item.dart';
 import '../repositories/local_vault_items_repository.dart';
 import '../repositories/vault_items_repository.dart';
 import '../services/vault_sync_service.dart';
+import '../utils/tag_utils.dart';
 
 class AddItemScreen extends ConsumerStatefulWidget {
   const AddItemScreen({super.key});
@@ -22,6 +23,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   final _usernameCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
+  final _tagsCtrl = TextEditingController();
   bool _saving = false;
   String? _error;
 
@@ -31,6 +33,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     _usernameCtrl.dispose();
     _passwordCtrl.dispose();
     _notesCtrl.dispose();
+    _tagsCtrl.dispose();
     super.dispose();
   }
 
@@ -45,11 +48,13 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     });
     try {
       final crypto = await ref.read(cryptoServiceProvider.future);
+      final tags = parseTags(_tagsCtrl.text);
       final plaintext = jsonEncode({
         't': _titleCtrl.text.trim(),
         'u': _usernameCtrl.text.trim(),
         'p': _passwordCtrl.text,
         'n': _notesCtrl.text.trim(),
+        'g': tags,
       });
       final encrypted = crypto.encryptItem(plaintext, unlock.vaultKey);
       final item = VaultItem(
@@ -98,6 +103,13 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
               controller: _notesCtrl,
               decoration: const InputDecoration(labelText: 'Notes'),
               maxLines: 3,
+            ),
+            TextField(
+              controller: _tagsCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Tags',
+                hintText: '@VM, @KP'
+              ),
             ),
             const SizedBox(height: 16),
             if (_error != null)

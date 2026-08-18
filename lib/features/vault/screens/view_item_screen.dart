@@ -47,6 +47,7 @@ class _ViewItemScreenState extends State<ViewItemScreen> {
               ),
             ),
             _Field(label: 'Notes', value: item.notes),
+            _Field(label: 'Tags', value: item.tags.isEmpty ? '—' : item.tags.join(', ')),
             const SizedBox(height: 24),
             Row(
               children: [

@@ -38,6 +38,7 @@ class VaultItemsRepository {
           username: map['u'] as String? ?? '',
           password: map['p'] as String? ?? '',
           notes: map['n'] as String? ?? '',
+          tags: (map['g'] as List?)?.map((e) => e.toString()).toList() ?? const [],
         ));
       } catch (_) {
         continue;

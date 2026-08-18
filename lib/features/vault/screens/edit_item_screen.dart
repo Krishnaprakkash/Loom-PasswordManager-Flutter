@@ -9,6 +9,7 @@ import '../repositories/vault_items_repository.dart';
 import '../services/unlock_service.dart';
 import '../services/vault_sync_service.dart';
 import '../../../core/crypto/sodium_provider.dart';
+import '../utils/tag_utils.dart';
 
 class EditItemArgs {
   final DecryptedVaultItem item;
@@ -28,6 +29,7 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
   late TextEditingController _usernameCtrl;
   late TextEditingController _passwordCtrl;
   late TextEditingController _notesCtrl;
+  late TextEditingController _tagsCtrl;
   bool _initialized = false;
   bool _saving = false;
   String? _error;
@@ -38,6 +40,7 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
     _usernameCtrl = TextEditingController(text: item.username);
     _passwordCtrl = TextEditingController(text: item.password);
     _notesCtrl = TextEditingController(text: item.notes);
+    _tagsCtrl = TextEditingController(text: item.tags.join(', '));
     _initialized = true;
   }
 
@@ -47,6 +50,7 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
     _usernameCtrl.dispose();
     _passwordCtrl.dispose();
     _notesCtrl.dispose();
+    _tagsCtrl.dispose();
     super.dispose();
   }
 
@@ -61,11 +65,13 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
     });
     try {
       final crypto = await ref.read(cryptoServiceProvider.future);
+      final tags = parseTags(_tagsCtrl.text);
       final plaintext = jsonEncode({
         't': _titleCtrl.text.trim(),
         'u': _usernameCtrl.text.trim(),
         'p': _passwordCtrl.text,
         'n': _notesCtrl.text.trim(),
+        'g': tags,
       });
       final encrypted = crypto.encryptItem(plaintext, args.unlock.vaultKey);
       final item = VaultItem(
@@ -118,6 +124,13 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
               controller: _notesCtrl,
               decoration: const InputDecoration(labelText: 'Notes'),
               maxLines: 3,
+            ),
+            TextField(
+              controller: _tagsCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Tags',
+                hintText: '@VM, @KP'
+              ),
             ),
             const SizedBox(height: 16),
             if (_error != null)

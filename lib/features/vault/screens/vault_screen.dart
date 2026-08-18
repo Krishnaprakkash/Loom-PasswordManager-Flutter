@@ -23,6 +23,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   bool _syncing = false;
   String? _error;
   UnlockResult? _unlock;
+  String? _selectedTag;
+  String _query = '';
 
   @override
   void didChangeDependencies() {
@@ -50,9 +52,9 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       final cached = await sync.loadDecrypted(unlock.vaultId, unlock.vaultKey);
       setState(() {
         _items = cached;
-        _filtered = cached;
         _loading = false;
       });
+      _applyFilter();
     } catch (_) {}
 
     try {
@@ -62,9 +64,9 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       if (mounted) {
         setState(() {
           _items = fresh;
-          _filtered = fresh;
           _loading = false;
         });
+        _applyFilter();
       }
     } catch (e, st) {
       debugPrint('Sync error: $e\n$st');
@@ -92,8 +94,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       if (mounted) {
         setState(() {
           _items = fresh;
-          _filtered = fresh;
         });
+        _applyFilter();
       }
     } catch (e) {
       if (mounted) {
@@ -106,12 +108,22 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     }
   }
 
-  void _onSearch(String query) {
+  List<String> get _allTags =>
+      _items.expand((i) => i.tags).toSet().toList()..sort();
+
+  void _applyFilter() {
     setState(() {
-      _filtered = query.isEmpty
-          ? _items
-          : _items.where((i) => i.matches(query)).toList();
+      _filtered = _items.where((i) {
+        final matchesQuery = _query.isEmpty || i.matches(_query);
+        final matchesTag = _selectedTag == null || i.hasTag(_selectedTag!);
+        return matchesQuery && matchesTag;
+      }).toList();
     });
+  }
+
+  void _onSearch(String query) {
+    _query = query;
+    _applyFilter();
   }
 
   @override
@@ -143,7 +155,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
             icon: const Icon(Icons.settings),
             onPressed: () {
               if (_unlock != null) {
-                Navigator.of(context).pushNamed('/settings', arguments: _unlock);
+                Navigator.of(context)
+                    .pushNamed('/settings', arguments: _unlock);
               }
             },
           ),
@@ -157,13 +170,40 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(12),
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          hintText: 'Search title, username, notes',
-                          prefixIcon: Icon(Icons.search),
-                          border: OutlineInputBorder(),
-                        ),
-                        onChanged: _onSearch,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              decoration: const InputDecoration(
+                                hintText: 'Search title, username, notes',
+                                prefixIcon: Icon(Icons.search),
+                                border: OutlineInputBorder(),
+                              ),
+                              onChanged: _onSearch,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          DropdownButton<String?>(
+                            value: _selectedTag,
+                            hint: const Text('Tag'),
+                            items: [
+                              const DropdownMenuItem<String?>(
+                                value: null,
+                                child: Text('All'),
+                              ),
+                              ..._allTags.map(
+                                (t) => DropdownMenuItem<String?>(
+                                  value: t,
+                                  child: Text(t),
+                                ),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              _selectedTag = value;
+                              _applyFilter();
+                            },
+                          ),
+                        ],
                       ),
                     ),
                     Expanded(
