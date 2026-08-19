@@ -1,15 +1,27 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:password_vault/features/vault/models/vault_item.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import '../services/unlock_service.dart';
-import '../../../core/crypto/sodium_provider.dart';
-import '../models/vault_item.dart';
+import '../models/decrypted_vault_item.dart';
 import '../repositories/local_vault_items_repository.dart';
 import '../repositories/vault_items_repository.dart';
+import '../services/unlock_service.dart';
 import '../services/vault_sync_service.dart';
-import '../utils/tag_utils.dart';
+import '../widgets/tag_picker_field.dart';
+import '../../../core/crypto/sodium_provider.dart';
+
+class AddItemArgs {
+  final UnlockResult unlock;
+  final List<String> availableTags;
+  final List<DecryptedVaultItem> allItems;
+  AddItemArgs({
+    required this.unlock,
+    required this.availableTags,
+    required this.allItems,
+  });
+}
 
 class AddItemScreen extends ConsumerStatefulWidget {
   const AddItemScreen({super.key});
@@ -23,7 +35,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   final _usernameCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
-  final _tagsCtrl = TextEditingController();
+  List<String> _tags = [];
   bool _saving = false;
   String? _error;
 
@@ -33,11 +45,24 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     _usernameCtrl.dispose();
     _passwordCtrl.dispose();
     _notesCtrl.dispose();
-    _tagsCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _save(UnlockResult unlock) async {
+  Future<void> _onCreateTag(
+      AddItemArgs args, String tag, List<String> itemIds) async {
+    final crypto = await ref.read(cryptoServiceProvider.future);
+    final localRepo = LocalVaultItemsRepository();
+    final remoteRepo = VaultItemsRepository(Supabase.instance.client, crypto);
+    await VaultSyncService(localRepo, remoteRepo).bulkAssignTag(
+      vaultId: args.unlock.vaultId,
+      tag: tag,
+      itemIds: itemIds,
+      vaultKey: args.unlock.vaultKey,
+      crypto: crypto,
+    );
+  }
+
+  Future<void> _save(AddItemArgs args) async {
     if (_titleCtrl.text.trim().isEmpty) {
       setState(() => _error = 'Title is required');
       return;
@@ -48,18 +73,17 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     });
     try {
       final crypto = await ref.read(cryptoServiceProvider.future);
-      final tags = parseTags(_tagsCtrl.text);
       final plaintext = jsonEncode({
         't': _titleCtrl.text.trim(),
         'u': _usernameCtrl.text.trim(),
         'p': _passwordCtrl.text,
         'n': _notesCtrl.text.trim(),
-        'g': tags,
+        'g': _tags,
       });
-      final encrypted = crypto.encryptItem(plaintext, unlock.vaultKey);
+      final encrypted = crypto.encryptItem(plaintext, args.unlock.vaultKey);
       final item = VaultItem(
         id: const Uuid().v4(),
-        vaultId: unlock.vaultId,
+        vaultId: args.unlock.vaultId,
         ciphertext: base64Encode(encrypted.ciphertext),
         nonce: base64Encode(encrypted.nonce),
         updatedAt: DateTime.now(),
@@ -67,7 +91,8 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       final localRepo = LocalVaultItemsRepository();
       await localRepo.upsertLocal(item, 'pending_upsert');
       final remoteRepo = VaultItemsRepository(Supabase.instance.client, crypto);
-      await VaultSyncService(localRepo, remoteRepo).pushPending(unlock.vaultId);
+      await VaultSyncService(localRepo, remoteRepo)
+          .pushPending(args.unlock.vaultId);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       setState(() => _error = 'Failed to save item');
@@ -78,8 +103,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final unlock =
-        ModalRoute.of(context)!.settings.arguments as UnlockResult;
+    final args = ModalRoute.of(context)!.settings.arguments as AddItemArgs;
     return Scaffold(
       appBar: AppBar(title: const Text('Add Item')),
       body: Padding(
@@ -104,19 +128,20 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
               decoration: const InputDecoration(labelText: 'Notes'),
               maxLines: 3,
             ),
-            TextField(
-              controller: _tagsCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tags',
-                hintText: '@VM, @KP'
-              ),
+            const SizedBox(height: 12),
+            TagPickerField(
+              selectedTags: _tags,
+              availableTags: args.availableTags,
+              allItems: args.allItems,
+              onSelectionChanged: (tags) => _tags = tags,
+              onCreateTag: (tag, ids) => _onCreateTag(args, tag, ids),
             ),
             const SizedBox(height: 16),
             if (_error != null)
               Text(_error!, style: const TextStyle(color: Colors.red)),
             const SizedBox(height: 8),
             ElevatedButton(
-              onPressed: _saving ? null : () => _save(unlock),
+              onPressed: _saving ? null : () => _save(args),
               child: _saving
                   ? const CircularProgressIndicator()
                   : const Text('Save'),

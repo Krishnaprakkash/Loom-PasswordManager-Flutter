@@ -8,7 +8,14 @@ import '../repositories/local_vault_items_repository.dart';
 class ViewItemArgs {
   final DecryptedVaultItem item;
   final UnlockResult unlock;
-  ViewItemArgs({required this.item, required this.unlock});
+  final List<String> availableTags;
+  final List<DecryptedVaultItem> allItems;
+  ViewItemArgs({
+    required this.item,
+    required this.unlock,
+    required this.availableTags,
+    required this.allItems,
+  });
 }
 
 class ViewItemScreen extends StatefulWidget {
@@ -59,6 +66,8 @@ class _ViewItemScreenState extends State<ViewItemScreen> {
                         arguments: EditItemArgs(
                           item: item,
                           unlock: args.unlock,
+                          availableTags: args.availableTags,
+                          allItems: args.allItems,
                         ),
                       );
                       if (saved == true && context.mounted) {

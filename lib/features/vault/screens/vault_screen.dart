@@ -8,6 +8,7 @@ import '../services/unlock_service.dart';
 import '../services/vault_sync_service.dart';
 import '../../../core/crypto/sodium_provider.dart';
 import 'view_item_screen.dart';
+import 'add_item_screen.dart';
 
 class VaultScreen extends ConsumerStatefulWidget {
   const VaultScreen({super.key});
@@ -223,6 +224,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                                       arguments: ViewItemArgs(
                                         item: item,
                                         unlock: _unlock!,
+                                        availableTags: _allTags,
+                                        allItems: _items,
                                       ),
                                     );
                                     if (changed == true && _unlock != null) {
@@ -239,7 +242,11 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
         onPressed: () async {
           final saved = await Navigator.of(context).pushNamed(
             '/add-item',
-            arguments: _unlock,
+            arguments: AddItemArgs(
+              unlock: _unlock!,
+              availableTags: _allTags,
+              allItems: _items,
+            ),
           );
           if (saved == true && _unlock != null) _load(_unlock!);
         },

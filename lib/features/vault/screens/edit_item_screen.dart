@@ -8,13 +8,20 @@ import '../repositories/local_vault_items_repository.dart';
 import '../repositories/vault_items_repository.dart';
 import '../services/unlock_service.dart';
 import '../services/vault_sync_service.dart';
+import '../widgets/tag_picker_field.dart';
 import '../../../core/crypto/sodium_provider.dart';
-import '../utils/tag_utils.dart';
 
 class EditItemArgs {
   final DecryptedVaultItem item;
   final UnlockResult unlock;
-  EditItemArgs({required this.item, required this.unlock});
+  final List<String> availableTags;
+  final List<DecryptedVaultItem> allItems;
+  EditItemArgs({
+    required this.item,
+    required this.unlock,
+    required this.availableTags,
+    required this.allItems,
+  });
 }
 
 class EditItemScreen extends ConsumerStatefulWidget {
@@ -29,7 +36,7 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
   late TextEditingController _usernameCtrl;
   late TextEditingController _passwordCtrl;
   late TextEditingController _notesCtrl;
-  late TextEditingController _tagsCtrl;
+  List<String> _tags = [];
   bool _initialized = false;
   bool _saving = false;
   String? _error;
@@ -40,7 +47,7 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
     _usernameCtrl = TextEditingController(text: item.username);
     _passwordCtrl = TextEditingController(text: item.password);
     _notesCtrl = TextEditingController(text: item.notes);
-    _tagsCtrl = TextEditingController(text: item.tags.join(', '));
+    _tags = List.of(item.tags);
     _initialized = true;
   }
 
@@ -50,8 +57,21 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
     _usernameCtrl.dispose();
     _passwordCtrl.dispose();
     _notesCtrl.dispose();
-    _tagsCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _onCreateTag(
+      EditItemArgs args, String tag, List<String> itemIds) async {
+    final crypto = await ref.read(cryptoServiceProvider.future);
+    final localRepo = LocalVaultItemsRepository();
+    final remoteRepo = VaultItemsRepository(Supabase.instance.client, crypto);
+    await VaultSyncService(localRepo, remoteRepo).bulkAssignTag(
+      vaultId: args.unlock.vaultId,
+      tag: tag,
+      itemIds: itemIds,
+      vaultKey: args.unlock.vaultKey,
+      crypto: crypto,
+    );
   }
 
   Future<void> _save(EditItemArgs args) async {
@@ -65,13 +85,12 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
     });
     try {
       final crypto = await ref.read(cryptoServiceProvider.future);
-      final tags = parseTags(_tagsCtrl.text);
       final plaintext = jsonEncode({
         't': _titleCtrl.text.trim(),
         'u': _usernameCtrl.text.trim(),
         'p': _passwordCtrl.text,
         'n': _notesCtrl.text.trim(),
-        'g': tags,
+        'g': _tags,
       });
       final encrypted = crypto.encryptItem(plaintext, args.unlock.vaultKey);
       final item = VaultItem(
@@ -125,12 +144,13 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
               decoration: const InputDecoration(labelText: 'Notes'),
               maxLines: 3,
             ),
-            TextField(
-              controller: _tagsCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tags',
-                hintText: '@VM, @KP'
-              ),
+            const SizedBox(height: 12),
+            TagPickerField(
+              selectedTags: _tags,
+              availableTags: args.availableTags,
+              allItems: args.allItems,
+              onSelectionChanged: (tags) => _tags = tags,
+              onCreateTag: (tag, ids) => _onCreateTag(args, tag, ids),
             ),
             const SizedBox(height: 16),
             if (_error != null)
