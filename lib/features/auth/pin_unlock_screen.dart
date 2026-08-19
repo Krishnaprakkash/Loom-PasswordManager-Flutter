@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:password_vault/features/vault/widgets/pin_dots_indicator.dart';
 import '../../core/crypto/sodium_provider.dart';
 import '../../core/crypto/secure_cache_service.dart';
+import '../../core/theme/app_theme.dart';
 import '../vault/services/unlock_service.dart';
 
 class PinUnlockScreen extends ConsumerStatefulWidget {
@@ -13,7 +16,23 @@ class PinUnlockScreen extends ConsumerStatefulWidget {
 
 class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
   final _pinController = TextEditingController();
+  final _focusNode = FocusNode();
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focusNode.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _pinController.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleVerify() async {
     final sodium = await ref.read(sodiumProvider.future);
@@ -49,36 +68,64 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
     }
 
     final remaining = await cache.remainingAttempts();
-    setState(() => _error = 'Incorrect PIN. $remaining attempts left.');
+    setState(() {
+      _error = 'Incorrect PIN. $remaining attempts left.';
+      _pinController.clear();
+    });
+  }
+
+  void _onChanged(String value) {
+    setState(() => _error = null);
+    if (value.length == 4) {
+      _handleVerify();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Enter PIN', style: TextStyle(fontSize: 22)),
-              const SizedBox(height: 32),
-              TextField(
-                controller: _pinController,
-                decoration: const InputDecoration(labelText: 'PIN'),
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-                onSubmitted: (_) => _handleVerify(),
-              ),
-              if (_error != null)
-                Text(_error!, style: const TextStyle(color: Colors.red)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _handleVerify,
-                child: const Text('Unlock'),
-              ),
-            ],
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Loom', style: AppTheme.logoStyle),
+                const SizedBox(height: 8),
+                const Text('Enter PIN', style: TextStyle(fontSize: 16)),
+                const SizedBox(height: 32),
+                GestureDetector(
+                  onTap: () => _focusNode.requestFocus(),
+                  child: ValueListenableBuilder(
+                    valueListenable: _pinController,
+                    builder: (context, value, _) {
+                      return PinDotsIndicator(
+                        length: 4,
+                        filledCount: value.text.length,
+                      );
+                    },
+                  ),
+                ),
+                Offstage(
+                  offstage: true,
+                  child: TextField(
+                    controller: _pinController,
+                    focusNode: _focusNode,
+                    keyboardType: TextInputType.number,
+                    maxLength: 4,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    onChanged: _onChanged,
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 16),
+                  Text(_error!, style: const TextStyle(color: Colors.red)),
+                ],
+              ],
+            ),
           ),
         ),
       ),

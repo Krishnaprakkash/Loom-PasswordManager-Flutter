@@ -7,6 +7,8 @@ import 'package:password_vault/features/vault/screens/settings_screen.dart';
 import 'package:password_vault/features/vault/screens/view_item_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/network/supabase_config.dart';
+import 'core/theme/app_theme.dart';
+import 'core/theme/theme_provider.dart';
 import 'app/splash_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/setup_master_password_screen.dart';
@@ -14,6 +16,7 @@ import 'features/auth/unlock_screen.dart';
 import 'features/auth/pin_setup_screen.dart';
 import 'features/auth/pin_unlock_screen.dart';
 import 'features/vault/screens/vault_screen.dart';
+
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,12 +27,17 @@ Future<void> main() async {
   runApp(const ProviderScope(child: PasswordVaultApp()));
 }
 
-class PasswordVaultApp extends StatelessWidget {
+class PasswordVaultApp extends ConsumerWidget {
   const PasswordVaultApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeProvider);
+
     return MaterialApp(
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: themeMode,
       initialRoute: '/',
       routes: {
         '/': (context) => const SplashScreen(),

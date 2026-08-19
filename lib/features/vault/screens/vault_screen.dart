@@ -6,8 +6,12 @@ import '../repositories/vault_items_repository.dart';
 import '../repositories/local_vault_items_repository.dart';
 import '../services/unlock_service.dart';
 import '../services/vault_sync_service.dart';
+import '../widgets/vault_item_card.dart';
 import '../../../core/crypto/sodium_provider.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/theme_provider.dart';
 import 'view_item_screen.dart';
+import 'edit_item_screen.dart';
 import 'add_item_screen.dart';
 
 class VaultScreen extends ConsumerStatefulWidget {
@@ -109,6 +113,39 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     }
   }
 
+  Future<void> _deleteItem(DecryptedVaultItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete item?'),
+        content: Text('This will permanently delete "${item.title}".'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final localRepo = LocalVaultItemsRepository();
+    await localRepo.markPendingDelete(item.id);
+    try {
+      await Supabase.instance.client
+          .from('vault_items')
+          .delete()
+          .eq('id', item.id);
+      await localRepo.hardDelete(item.id);
+    } catch (_) {
+      // stays queued, retried next sync
+    }
+    if (_unlock != null) _load(_unlock!);
+  }
+
   List<String> get _allTags =>
       _items.expand((i) => i.tags).toSet().toList()..sort();
 
@@ -131,8 +168,19 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Vault'),
+        title: Text('Loom', style: AppTheme.logoStyleSmall),
         actions: [
+          Consumer(
+            builder: (context, ref, _) {
+              final mode = ref.watch(themeModeProvider);
+              return IconButton(
+                icon: Icon(
+                  mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
+                ),
+                onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+              );
+            },
+          ),
           IconButton(
             icon: _syncing
                 ? const SizedBox(
@@ -176,33 +224,44 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                           Expanded(
                             child: TextField(
                               decoration: const InputDecoration(
-                                hintText: 'Search title, username, notes',
+                                hintText: 'Search items',
                                 prefixIcon: Icon(Icons.search),
-                                border: OutlineInputBorder(),
                               ),
                               onChanged: _onSearch,
                             ),
                           ),
                           const SizedBox(width: 8),
-                          DropdownButton<String?>(
-                            value: _selectedTag,
-                            hint: const Text('Tag'),
-                            items: [
-                              const DropdownMenuItem<String?>(
-                                value: null,
-                                child: Text('All'),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .inputDecorationTheme
+                                  .fillColor,
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String?>(
+                                value: _selectedTag,
+                                hint: const Text('Tag'),
+                                icon: const Icon(Icons.keyboard_arrow_down),
+                                items: [
+                                  const DropdownMenuItem<String?>(
+                                    value: null,
+                                    child: Text('All'),
+                                  ),
+                                  ..._allTags.map(
+                                    (t) => DropdownMenuItem<String?>(
+                                      value: t,
+                                      child: Text(t),
+                                    ),
+                                  ),
+                                ],
+                                onChanged: (value) {
+                                  _selectedTag = value;
+                                  _applyFilter();
+                                },
                               ),
-                              ..._allTags.map(
-                                (t) => DropdownMenuItem<String?>(
-                                  value: t,
-                                  child: Text(t),
-                                ),
-                              ),
-                            ],
-                            onChanged: (value) {
-                              _selectedTag = value;
-                              _applyFilter();
-                            },
+                            ),
                           ),
                         ],
                       ),
@@ -214,9 +273,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                               itemCount: _filtered.length,
                               itemBuilder: (context, i) {
                                 final item = _filtered[i];
-                                return ListTile(
-                                  title: Text(item.title),
-                                  subtitle: Text(item.username),
+                                return VaultItemCard(
+                                  item: item,
                                   onTap: () async {
                                     final changed =
                                         await Navigator.of(context).pushNamed(
@@ -232,6 +290,22 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                                       _load(_unlock!);
                                     }
                                   },
+                                  onEdit: () async {
+                                    final saved =
+                                        await Navigator.of(context).pushNamed(
+                                      '/edit-item',
+                                      arguments: EditItemArgs(
+                                        item: item,
+                                        unlock: _unlock!,
+                                        availableTags: _allTags,
+                                        allItems: _items,
+                                      ),
+                                    );
+                                    if (saved == true && _unlock != null) {
+                                      _load(_unlock!);
+                                    }
+                                  },
+                                  onDelete: () => _deleteItem(item),
                                 );
                               },
                             ),

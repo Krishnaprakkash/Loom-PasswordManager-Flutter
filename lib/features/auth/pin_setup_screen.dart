@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:password_vault/features/vault/widgets/pin_dots_indicator.dart';
 import '../../core/crypto/sodium_provider.dart';
 import '../../core/crypto/secure_cache_service.dart';
+import '../../core/theme/app_theme.dart';
 import '../vault/services/unlock_service.dart';
 
 class PinSetupScreen extends ConsumerStatefulWidget {
@@ -14,7 +17,27 @@ class PinSetupScreen extends ConsumerStatefulWidget {
 class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
   final _pinController = TextEditingController();
   final _confirmController = TextEditingController();
+  final _pinFocus = FocusNode();
+  final _confirmFocus = FocusNode();
+  bool _confirming = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pinFocus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _pinController.dispose();
+    _confirmController.dispose();
+    _pinFocus.dispose();
+    _confirmFocus.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleSetPin() async {
     final pin = _pinController.text;
@@ -23,7 +46,14 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
       return;
     }
     if (pin != _confirmController.text) {
-      setState(() => _error = 'PINs do not match.');
+      setState(() {
+        _error = 'PINs do not match.';
+        _confirming = false;
+        _confirmController.clear();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _confirmFocus.requestFocus();
+      });
       return;
     }
 
@@ -36,44 +66,82 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
     Navigator.of(context).pushReplacementNamed('/vault', arguments: result);
   }
 
+  void _onPinChanged(String value) {
+    setState(() => _error = null);
+    if (value.length == 4 && !_confirming) {
+      setState(() => _confirming = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _confirmFocus.requestFocus();
+      });
+    }
+  }
+
+  void _onConfirmChanged(String value) {
+    setState(() => _error = null);
+    if (value.length == 4) {
+      _handleSetPin();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Set a 4-Digit PIN', style: TextStyle(fontSize: 22)),
-              const SizedBox(height: 8),
-              const Text(
-                'Used for quick unlock on this device only.',
-                style: TextStyle(fontSize: 13, color: Colors.grey),
-              ),
-              const SizedBox(height: 32),
-              TextField(
-                controller: _pinController,
-                decoration: const InputDecoration(labelText: 'PIN'),
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-              ),
-              TextField(
-                controller: _confirmController,
-                decoration: const InputDecoration(labelText: 'Confirm PIN'),
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-              ),
-              if (_error != null)
-                Text(_error!, style: const TextStyle(color: Colors.red)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _handleSetPin,
-                child: const Text('Set PIN'),
-              ),
-            ],
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Loom', style: AppTheme.logoStyle),
+                const SizedBox(height: 8),
+                Text(
+                  _confirming ? 'Confirm PIN' : 'Set a 4-Digit PIN',
+                  style: const TextStyle(fontSize: 16),
+                ),
+                const SizedBox(height: 32),
+                GestureDetector(
+                  onTap: () => (_confirming ? _confirmFocus : _pinFocus)
+                      .requestFocus(),
+                  child: ValueListenableBuilder(
+                    valueListenable:
+                        _confirming ? _confirmController : _pinController,
+                    builder: (context, value, _) {
+                      return PinDotsIndicator(
+                        length: 4,
+                        filledCount: value.text.length,
+                      );
+                    },
+                  ),
+                ),
+                Offstage(
+                  offstage: true,
+                  child: TextField(
+                    controller: _pinController,
+                    focusNode: _pinFocus,
+                    keyboardType: TextInputType.number,
+                    maxLength: 4,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: _onPinChanged,
+                  ),
+                ),
+                Offstage(
+                  offstage: true,
+                  child: TextField(
+                    controller: _confirmController,
+                    focusNode: _confirmFocus,
+                    keyboardType: TextInputType.number,
+                    maxLength: 4,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: _onConfirmChanged,
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 16),
+                  Text(_error!, style: const TextStyle(color: Colors.red)),
+                ],
+              ],
+            ),
           ),
         ),
       ),
