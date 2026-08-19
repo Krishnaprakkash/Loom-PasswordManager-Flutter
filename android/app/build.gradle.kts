@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.kp.password_vault"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

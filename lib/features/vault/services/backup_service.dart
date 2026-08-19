@@ -45,17 +45,14 @@ class BackupService {
       'ciphertext': base64Encode(encrypted.ciphertext),
     });
 
-    final path = await FilePicker.platform.saveFile(
+    final uri = await FilePicker.saveFile(
       dialogTitle: 'Save Encrypted Backup',
-      fileName:
-          'vault-backup-${DateTime.now().millisecondsSinceEpoch}.json',
+      fileName: 'vault-backup-${DateTime.now().millisecondsSinceEpoch}.json',
+      bytes: utf8.encode(backup),
     );
 
-    if (path == null) throw Exception('Export cancelled');
-
-    final file = File(path);
-    await file.writeAsString(backup);
-    return path;
+    if (uri == null) throw Exception('Export cancelled');
+    return uri.toString();
   }
   
 
@@ -63,15 +60,15 @@ class BackupService {
     required String password,
     required UnlockResult unlock,
   }) async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       dialogTitle: 'Select Encrypted Backup',
       type: FileType.any,
     );
-    if (result == null || result.files.single.path == null) {
+    if (result.isEmpty || result.first.path == null) {
       throw Exception('Import cancelled');
     }
 
-    final file = File(result.files.single.path!);
+    final file = File(result.first.path!);
     final raw = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
 
     final salt = base64Decode(raw['salt'] as String);
