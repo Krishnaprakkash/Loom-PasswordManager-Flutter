@@ -25,9 +25,10 @@ class AppTheme {
         foregroundColor: Colors.white,
         elevation: 0,
       ),
-            inputDecorationTheme: InputDecorationTheme(
+      inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: darkFieldBg,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(30),
           borderSide: BorderSide.none,

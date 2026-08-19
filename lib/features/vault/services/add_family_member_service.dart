@@ -34,4 +34,14 @@ class AddFamilyMemberService {
       'wrapped_vault_key': base64Encode(sealed),
     });
   }
+
+  Future<List<String>> fetchMemberEmails(String vaultId) async {
+    final rows = await client.rpc('get_vault_member_emails', params: {
+      'p_vault_id': vaultId,
+    });
+    final list = rows as List;
+    return list
+        .map((r) => (r as Map<String, dynamic>)['email'] as String)
+        .toList();
+  }
 }

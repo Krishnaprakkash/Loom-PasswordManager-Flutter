@@ -126,25 +126,44 @@ class _EditItemScreenState extends ConsumerState<EditItemScreen> {
         padding: const EdgeInsets.all(16),
         child: ListView(
           children: [
+            const Padding(
+              padding: EdgeInsets.only(left:20, bottom: 5),
+              child: Text('Title', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            ),
             TextField(
               controller: _titleCtrl,
-              decoration: const InputDecoration(labelText: 'Title'),
+              decoration: const InputDecoration(hintText: 'Title', ),
+            ),
+            const SizedBox(height: 20),
+            const Padding(
+              padding: EdgeInsets.only(left:20, bottom: 5),
+              child: Text('Username', style: TextStyle(fontSize: 12, color: Colors.grey)),
             ),
             TextField(
               controller: _usernameCtrl,
-              decoration: const InputDecoration(labelText: 'Username'),
+              decoration: const InputDecoration(hintText: 'Username'),
+            ),
+            const SizedBox(height: 20),
+            const Padding(
+              padding: EdgeInsets.only(left:20, bottom: 5),
+              child: Text('Password', style: TextStyle(fontSize: 12, color: Colors.grey)),
             ),
             TextField(
               controller: _passwordCtrl,
-              decoration: const InputDecoration(labelText: 'Password'),
+              decoration: const InputDecoration(hintText: 'Password'),
               obscureText: true,
+            ),
+            const SizedBox(height: 20),
+            const Padding(
+              padding: EdgeInsets.only(left:20, bottom: 5),
+              child: Text('Notes', style: TextStyle(fontSize: 12, color: Colors.grey)),
             ),
             TextField(
               controller: _notesCtrl,
-              decoration: const InputDecoration(labelText: 'Notes'),
+              decoration: const InputDecoration(hintText: 'Notes'),
               maxLines: 3,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 20),
             TagPickerField(
               selectedTags: _tags,
               availableTags: args.availableTags,

@@ -10,7 +10,6 @@ import '../widgets/vault_item_card.dart';
 import '../../../core/crypto/sodium_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
-import 'view_item_screen.dart';
 import 'edit_item_screen.dart';
 import 'add_item_screen.dart';
 
@@ -275,24 +274,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                                 final item = _filtered[i];
                                 return VaultItemCard(
                                   item: item,
-                                  onTap: () async {
-                                    final changed =
-                                        await Navigator.of(context).pushNamed(
-                                      '/view-item',
-                                      arguments: ViewItemArgs(
-                                        item: item,
-                                        unlock: _unlock!,
-                                        availableTags: _allTags,
-                                        allItems: _items,
-                                      ),
-                                    );
-                                    if (changed == true && _unlock != null) {
-                                      _load(_unlock!);
-                                    }
-                                  },
                                   onEdit: () async {
-                                    final saved =
-                                        await Navigator.of(context).pushNamed(
+                                    final saved = await Navigator.of(context).pushNamed(
                                       '/edit-item',
                                       arguments: EditItemArgs(
                                         item: item,
@@ -301,9 +284,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                                         allItems: _items,
                                       ),
                                     );
-                                    if (saved == true && _unlock != null) {
-                                      _load(_unlock!);
-                                    }
+                                    if (saved == true && _unlock != null) _load(_unlock!);
                                   },
                                   onDelete: () => _deleteItem(item),
                                 );

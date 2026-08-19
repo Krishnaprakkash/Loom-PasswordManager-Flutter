@@ -53,7 +53,10 @@ class _TagPickerFieldState extends State<TagPickerField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Tags', style: TextStyle(fontSize: 12, color: Colors.grey)),
+        const Padding(
+          padding: EdgeInsets.only(left: 20, bottom: 5),
+          child: Text('Tags', style: TextStyle(fontSize: 12, color: Colors.grey)),
+        ),
         const SizedBox(height: 4),
         InkWell(
           onTap: _openPicker,

@@ -4,7 +4,6 @@ import 'package:password_vault/features/vault/screens/add_family_member_screen.d
 import 'package:password_vault/features/vault/screens/add_item_screen.dart';
 import 'package:password_vault/features/vault/screens/edit_item_screen.dart';
 import 'package:password_vault/features/vault/screens/settings_screen.dart';
-import 'package:password_vault/features/vault/screens/view_item_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/network/supabase_config.dart';
 import 'core/theme/app_theme.dart';
@@ -49,7 +48,6 @@ class PasswordVaultApp extends ConsumerWidget {
         '/pin-unlock': (context) => const PinUnlockScreen(),
         '/vault': (context) => const VaultScreen(),
         '/add-item': (context) => const AddItemScreen(),
-        '/view-item': (context) => const ViewItemScreen(),
         '/edit-item': (context) => const EditItemScreen(),
         '/add-family-member': (context) => const AddFamilyMemberScreen(),
         '/settings': (context) => const SettingsScreen(),

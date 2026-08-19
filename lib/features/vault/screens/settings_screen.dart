@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/backup_service.dart';
 import '../services/unlock_service.dart';
 import '../../../core/crypto/sodium_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -19,11 +20,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: ctrl,
-          obscureText: true,
-          decoration: const InputDecoration(labelText: 'Master password'),
+        title: Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(title)
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: ctrl,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(hintText: 'Enter password'),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -45,7 +56,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _export(UnlockResult unlock) async {
-    final password = await _promptPassword('Confirm master password to export');
+    final password =
+        await _promptPassword('Confirm Master Password to Export');
     if (password == null || password.isEmpty) return;
     setState(() => _busy = true);
     try {
@@ -61,7 +73,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _import(UnlockResult unlock) async {
-    final password = await _promptPassword('Enter backup password');
+    final password = await _promptPassword('Confirm Master Password to Import');
     if (password == null || password.isEmpty) return;
     setState(() => _busy = true);
     try {
@@ -88,18 +100,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ? const Center(child: CircularProgressIndicator())
             : Column(
                 children: [
-                  ListTile(
-                    leading: const Icon(Icons.upload_file),
-                    title: const Text('Export Encrypted Backup'),
+                  _SettingsTile(
+                    icon: Icons.upload_file,
+                    label: 'Export Encrypted Backup',
                     onTap: () => _export(unlock),
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.download),
-                    title: const Text('Import Encrypted Backup'),
+                  const SizedBox(height: 12),
+                  _SettingsTile(
+                    icon: Icons.download,
+                    label: 'Import Encrypted Backup',
                     onTap: () => _import(unlock),
                   ),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+class _SettingsTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _SettingsTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppTheme.darkCard,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(icon, size: 22),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
+              const Icon(Icons.chevron_right, size: 20, color: Colors.grey),
+            ],
+          ),
+        ),
       ),
     );
   }
