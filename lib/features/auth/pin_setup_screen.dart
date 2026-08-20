@@ -93,7 +93,7 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Loom', style: AppTheme.logoStyle),
+                Text('Loom', style: AppTheme.logoStyle(context)),
                 const SizedBox(height: 8),
                 Text(
                   _confirming ? 'Confirm PIN' : 'Set a 4-Digit PIN',

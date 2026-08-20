@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:password_vault/core/theme/theme_provider.dart';
 import '../../core/crypto/sodium_provider.dart';
 import '../vault/services/unlock_service.dart';
 import '../../core/crypto/secure_cache_service.dart';
+import '../../core/theme/app_theme.dart';
 
 class UnlockScreen extends ConsumerStatefulWidget {
   const UnlockScreen({super.key});
@@ -57,34 +59,59 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Unlock Vault', style: TextStyle(fontSize: 22)),
-              const SizedBox(height: 32),
-              TextField(
-                controller: _passwordController,
-                decoration: const InputDecoration(labelText: 'Master Password'),
-                obscureText: true,
-                onSubmitted: (_) => _handleUnlock(),
-              ),
-              const SizedBox(height: 24),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Text(_error!, style: const TextStyle(color: Colors.red)),
-                ),
-              _loading
-                  ? const CircularProgressIndicator()
-                  : ElevatedButton(
-                      onPressed: _handleUnlock,
-                      child: const Text('Unlock'),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final mode = ref.watch(themeModeProvider);
+                  return IconButton(
+                    icon: Icon(
+                      mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
                     ),
-            ],
-          ),
+                    onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+                  );
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Loom', style: AppTheme.logoStyle(context)),
+                    const Text('Unlock Vault', style: TextStyle(fontSize: 22)),
+                    const SizedBox(height: 20),
+                    TextField(
+                      controller: _passwordController,
+                      decoration: const InputDecoration(hintText: 'Master Password'),
+                      obscureText: true,
+                      onSubmitted: (_) => _handleUnlock(),
+                    ),
+                    const SizedBox(height: 24),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    _loading
+                        ? const CircularProgressIndicator()
+                        : ElevatedButton(
+                            onPressed: _handleUnlock,
+                            child: const Text('Unlock'),
+                          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

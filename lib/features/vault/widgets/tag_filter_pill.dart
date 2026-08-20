@@ -25,7 +25,7 @@ class TagFilterPill extends StatelessWidget {
       ),
       child: PopupMenuButton<String?>(
         tooltip: '',
-        color: AppTheme.darkFieldBg,
+        color: AppTheme.fieldBg(context),
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
         padding: EdgeInsets.zero,

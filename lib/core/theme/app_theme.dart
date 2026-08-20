@@ -8,6 +8,11 @@ class AppTheme {
   static const accentTeal = Color(0xFF4FC3C7);
   static const accentRed = Color(0xFFE5484D);
 
+  static const lightBg = Color(0xFFF4F4F2);
+  static const lightCard = Color(0xFFFFFFFF);
+  static const lightFieldBg = Color(0xFFE4E4E0);
+  static const lightBorder = Color(0xFFE5E5E0);
+
   static ThemeData get dark {
     return ThemeData(
       brightness: Brightness.dark,
@@ -58,7 +63,7 @@ class AppTheme {
           backgroundColor: accentTeal,
           foregroundColor: Colors.black,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(20),
           ),
         ),
       ),
@@ -68,23 +73,82 @@ class AppTheme {
   static ThemeData get light {
     return ThemeData(
       brightness: Brightness.light,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: accentTeal,
-        brightness: Brightness.light,
+      scaffoldBackgroundColor: lightBg,
+      cardColor: lightCard,
+      primaryColor: accentTeal,
+      colorScheme: const ColorScheme.light(
+        primary: accentTeal,
+        secondary: accentTeal,
+        error: accentRed,
+        surface: lightCard,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: lightBg,
+        foregroundColor: Colors.black,
+        elevation: 0,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: lightFieldBg,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(30),
+          borderSide: BorderSide.none,
+        ),
+        hintStyle: TextStyle(color: Colors.grey.shade600),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
       textTheme: GoogleFonts.robotoTextTheme(ThemeData.light().textTheme),
+      iconTheme: const IconThemeData(color: Colors.black54),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: accentTeal,
+          foregroundColor: Colors.black,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: accentTeal,
+        foregroundColor: Colors.black,
+      ),
     );
   }
 
-  static TextStyle get logoStyle => GoogleFonts.silkscreen(
-      fontSize: 40,
-      color: Colors.white,
-      letterSpacing: 2,
-    );
 
-  static TextStyle get logoStyleSmall => GoogleFonts.silkscreen(
-      fontSize: 20,
-      color: Colors.white,
-      letterSpacing: 1,
-    );
+  static TextStyle logoStyle(BuildContext context) => GoogleFonts.silkscreen(
+        fontSize: 120,
+        fontWeight: FontWeight.w100,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? Colors.white
+            : Colors.black,
+        letterSpacing: 2,
+      );
+
+  static TextStyle logoStyleSmall(BuildContext context) => GoogleFonts.silkscreen(
+        fontSize: 30,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? Colors.white
+            : Colors.black,
+        letterSpacing: 2,
+      );
+  static Color cardColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? darkCard : lightCard;
+
+  static Color fieldBg(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? darkFieldBg
+          : lightFieldBg;
+
+  static Color pageBg(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? darkBg : lightBg;
 }

@@ -12,6 +12,10 @@ class PinDotsIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = Theme.of(context).brightness == Brightness.dark
+        ? Colors.white
+        : Colors.black87;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: List.generate(length, (i) {
@@ -23,16 +27,16 @@ class PinDotsIndicator extends StatelessWidget {
             height: 20,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 1.5),
+              border: Border.all(color: color, width: 1.5),
             ),
             alignment: Alignment.center,
             child: filled
                 ? Container(
                     width: 10,
                     height: 10,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.white,
+                      color: color,
                     ),
                   )
                 : null,

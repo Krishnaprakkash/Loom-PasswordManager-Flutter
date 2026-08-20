@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/crypto/sodium_provider.dart';
+import '../../core/theme/theme_provider.dart';
 import '../vault/services/vault_setup_service.dart';
+import '../../core/theme/app_theme.dart';
 
 class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
   const SetupMasterPasswordScreen({super.key});
@@ -73,47 +75,74 @@ class _SetupMasterPasswordScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Create Master Password',
-                  style: TextStyle(fontSize: 22)),
-              const SizedBox(height: 8),
-              const Text(
-                'This encrypts your vault. It is never sent to the server.\n'
-                'If you forget it, your data cannot be recovered.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Colors.grey),
-              ),
-              const SizedBox(height: 32),
-              TextField(
-                controller: _passwordController,
-                decoration: const InputDecoration(labelText: 'Master Password'),
-                obscureText: true,
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _confirmController,
-                decoration: const InputDecoration(labelText: 'Confirm Password'),
-                obscureText: true,
-              ),
-              const SizedBox(height: 24),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Text(_error!, style: const TextStyle(color: Colors.red)),
-                ),
-              _loading
-                  ? const CircularProgressIndicator()
-                  : ElevatedButton(
-                      onPressed: _handleSetup,
-                      child: const Text('Create Vault'),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final mode = ref.watch(themeModeProvider);
+                  return IconButton(
+                    icon: Icon(
+                      mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
                     ),
-            ],
-          ),
+                    onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+                  );
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Loom', style: AppTheme.logoStyle(context)),
+                    const Text(
+                      'Create Master Password',
+                      style: TextStyle(fontSize: 22),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'This encrypts your vault. It is never sent to the server.\n'
+                      'If you forget it, your data cannot be recovered.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _passwordController,
+                      decoration: const InputDecoration(hintText: 'Master Password'),
+                      obscureText: true,
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _confirmController,
+                      decoration: const InputDecoration(hintText: 'Confirm Password'),
+                      obscureText: true,
+                    ),
+                    const SizedBox(height: 24),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    _loading
+                        ? const CircularProgressIndicator()
+                        : ElevatedButton(
+                            onPressed: _handleSetup,
+                            child: const Text('Create Vault'),
+                          ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

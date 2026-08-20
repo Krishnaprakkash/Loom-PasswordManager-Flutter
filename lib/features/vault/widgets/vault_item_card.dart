@@ -34,7 +34,7 @@ class _VaultItemCardState extends State<VaultItemCard> {
     final card = Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: AppTheme.darkCard,
+        color: AppTheme.cardColor(context),
         borderRadius: BorderRadius.circular(24),
       ),
       clipBehavior: Clip.antiAlias,
@@ -168,18 +168,22 @@ class _VaultItemCardState extends State<VaultItemCard> {
   }
 
   Widget _buildMenu() {
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert),
-      onSelected: (value) {
-        if (value == 'edit') widget.onEdit();
-        if (value == 'delete') widget.onDelete();
-      },
-      itemBuilder: (context) => const [
-        PopupMenuItem(value: 'edit', child: Text('Edit')),
-        PopupMenuItem(value: 'delete', child: Text('Delete')),
-      ],
-    );
-  }
+  return PopupMenuButton<String>(
+    icon: const Icon(Icons.more_vert),
+    color: AppTheme.cardColor(context),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+    ),
+    onSelected: (value) {
+      if (value == 'edit') widget.onEdit();
+      if (value == 'delete') widget.onDelete();
+    },
+    itemBuilder: (context) => const [
+      PopupMenuItem(value: 'edit', child: Text('Edit')),
+      PopupMenuItem(value: 'delete', child: Text('Delete')),
+    ],
+  );
+}
 }
 
 class _TagRow extends StatelessWidget {
@@ -197,7 +201,7 @@ class _TagRow extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 padding: EdgeInsets.zero,
-                backgroundColor: AppTheme.darkFieldBg,
+                backgroundColor: AppTheme.fieldBg(context),
                 side: BorderSide.none,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(30),
@@ -221,7 +225,7 @@ class _Pill extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppTheme.darkFieldBg,
+        color: AppTheme.fieldBg(context),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Row(

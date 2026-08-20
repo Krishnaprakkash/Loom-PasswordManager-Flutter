@@ -168,7 +168,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Loom', style: AppTheme.logoStyleSmall),
+        title: Text('Loom', style: AppTheme.logoStyleSmall(context)),
         actions: [
           Consumer(
             builder: (context, ref, _) {

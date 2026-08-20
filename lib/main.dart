@@ -37,6 +37,14 @@ class PasswordVaultApp extends ConsumerWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
+      builder: (context, child) {
+        return AnimatedTheme(
+          data: themeMode == ThemeMode.dark ? AppTheme.dark : AppTheme.light,
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeInOutCirc,
+          child: child!,
+        );
+      },
       initialRoute: '/',
       routes: {
         '/': (context) => const SplashScreen(),

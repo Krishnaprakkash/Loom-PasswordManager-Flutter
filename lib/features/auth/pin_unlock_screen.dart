@@ -6,6 +6,7 @@ import '../../core/crypto/sodium_provider.dart';
 import '../../core/crypto/secure_cache_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../vault/services/unlock_service.dart';
+import '../../core/theme/theme_provider.dart';
 
 class PinUnlockScreen extends ConsumerStatefulWidget {
   const PinUnlockScreen({super.key});
@@ -85,48 +86,67 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Loom', style: AppTheme.logoStyle),
-                const SizedBox(height: 8),
-                const Text('Enter PIN', style: TextStyle(fontSize: 16)),
-                const SizedBox(height: 32),
-                GestureDetector(
-                  onTap: () => _focusNode.requestFocus(),
-                  child: ValueListenableBuilder(
-                    valueListenable: _pinController,
-                    builder: (context, value, _) {
-                      return PinDotsIndicator(
-                        length: 4,
-                        filledCount: value.text.length,
-                      );
-                    },
-                  ),
-                ),
-                Offstage(
-                  offstage: true,
-                  child: TextField(
-                    controller: _pinController,
-                    focusNode: _focusNode,
-                    keyboardType: TextInputType.number,
-                    maxLength: 4,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
-                    onChanged: _onChanged,
-                  ),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 16),
-                  Text(_error!, style: const TextStyle(color: Colors.red)),
-                ],
-              ],
+        child: Stack(
+          children: [
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final mode = ref.watch(themeModeProvider);
+                  return IconButton(
+                    icon: Icon(
+                      mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
+                    ),
+                    onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+                  );
+                },
+              ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Loom', style: AppTheme.logoStyle(context)),
+                    const SizedBox(height: 8),
+                    const Text('Enter PIN', style: TextStyle(fontSize: 16)),
+                    const SizedBox(height: 32),
+                    GestureDetector(
+                      onTap: () => _focusNode.requestFocus(),
+                      child: ValueListenableBuilder(
+                        valueListenable: _pinController,
+                        builder: (context, value, _) {
+                          return PinDotsIndicator(
+                            length: 4,
+                            filledCount: value.text.length,
+                          );
+                        },
+                      ),
+                    ),
+                    Offstage(
+                      offstage: true,
+                      child: TextField(
+                        controller: _pinController,
+                        focusNode: _focusNode,
+                        keyboardType: TextInputType.number,
+                        maxLength: 4,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        onChanged: _onChanged,
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      Text(_error!, style: const TextStyle(color: Colors.red)),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
