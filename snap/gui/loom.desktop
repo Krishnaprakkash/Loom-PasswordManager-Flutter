@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Loom
+Comment=Family password vault
+Exec=loom
+Icon=${SNAP}/meta/gui/loom.png
+Terminal=false
+Type=Application
+Categories=Utility;Security;

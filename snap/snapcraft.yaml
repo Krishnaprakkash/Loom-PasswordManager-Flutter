@@ -1,0 +1,31 @@
+name: loom
+version: '0.1.0'
+summary: Family password vault
+description: |
+  Loom is a lightweight, secure password vault for sharing encrypted
+  logins across family members' devices, with offline-first sync.
+confinement: strict
+base: core22
+grade: stable
+
+slots:
+  dbus-loom:
+    interface: dbus
+    bus: session
+    name: org.kp.password_vault
+
+apps:
+  loom:
+    command: password_vault
+    extensions: [gnome]
+    plugs:
+      - network
+      - network-bind
+    slots:
+      - dbus-loom
+
+parts:
+  loom:
+    source: .
+    plugin: flutter
+    flutter-target: lib/main.dart

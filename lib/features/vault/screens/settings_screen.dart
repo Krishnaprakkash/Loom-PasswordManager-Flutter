@@ -4,6 +4,8 @@ import '../services/backup_service.dart';
 import '../services/unlock_service.dart';
 import '../../../core/crypto/sodium_provider.dart';
 import '../../../core/theme/app_theme.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/crypto/secure_cache_service.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -88,6 +90,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Log out?'),
+        content: const Text(
+          'You will need your master password to unlock again on this device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Log out', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await SecureCacheService().clearSession();
+    await Supabase.instance.client.auth.signOut();
+
+    if (mounted) {
+      Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final unlock =
@@ -110,6 +142,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: Icons.download,
                     label: 'Import Encrypted Backup',
                     onTap: () => _import(unlock),
+                  ),
+                  const SizedBox(height: 12),
+                  _SettingsTile(
+                    icon: Icons.logout,
+                    label: 'Log Out',
+                    onTap: _logout,
                   ),
                 ],
               ),
