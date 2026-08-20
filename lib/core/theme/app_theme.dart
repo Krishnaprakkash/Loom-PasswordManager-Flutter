@@ -25,6 +25,12 @@ class AppTheme {
         foregroundColor: Colors.white,
         elevation: 0,
       ),
+      tooltipTheme: const TooltipThemeData(
+        decoration: BoxDecoration(color: Colors.transparent),
+        textStyle: TextStyle(color: Colors.transparent, fontSize: 0),
+        constraints: BoxConstraints(maxHeight: 0, maxWidth: 0),
+        waitDuration: Duration(days: 365),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: darkFieldBg,

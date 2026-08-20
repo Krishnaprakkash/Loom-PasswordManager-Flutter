@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:password_vault/features/vault/widgets/tag_filter_pill.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/decrypted_vault_item.dart';
 import '../repositories/vault_items_repository.dart';
@@ -219,6 +220,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                     Padding(
                       padding: const EdgeInsets.all(12),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: TextField(
@@ -230,37 +232,13 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .inputDecorationTheme
-                                  .fillColor,
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String?>(
-                                value: _selectedTag,
-                                hint: const Text('Tag'),
-                                icon: const Icon(Icons.keyboard_arrow_down),
-                                items: [
-                                  const DropdownMenuItem<String?>(
-                                    value: null,
-                                    child: Text('All'),
-                                  ),
-                                  ..._allTags.map(
-                                    (t) => DropdownMenuItem<String?>(
-                                      value: t,
-                                      child: Text(t),
-                                    ),
-                                  ),
-                                ],
-                                onChanged: (value) {
-                                  _selectedTag = value;
-                                  _applyFilter();
-                                },
-                              ),
-                            ),
+                          TagFilterPill(
+                            selectedTag: _selectedTag,
+                            availableTags: _allTags,
+                            onChanged: (value) {
+                              setState(() => _selectedTag = value);
+                              _applyFilter();
+                            },
                           ),
                         ],
                       ),
@@ -275,7 +253,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                                 return VaultItemCard(
                                   item: item,
                                   onEdit: () async {
-                                    final saved = await Navigator.of(context).pushNamed(
+                                    final saved =
+                                        await Navigator.of(context).pushNamed(
                                       '/edit-item',
                                       arguments: EditItemArgs(
                                         item: item,
@@ -284,7 +263,9 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                                         allItems: _items,
                                       ),
                                     );
-                                    if (saved == true && _unlock != null) _load(_unlock!);
+                                    if (saved == true && _unlock != null) {
+                                      _load(_unlock!);
+                                    }
                                   },
                                   onDelete: () => _deleteItem(item),
                                 );

@@ -193,10 +193,15 @@ class _NewTagDialogState extends State<_NewTagDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text(
+              'Tag Name',
+              style: TextStyle(fontSize: 12, color: Colors.grey)),
+            ),
             TextField(
               controller: _nameCtrl,
               decoration: const InputDecoration(
-                labelText: 'Tag name',
                 hintText: 'e.g. KP',
               ),
             ),
