@@ -9,6 +9,11 @@ class VaultSetupService {
 
   VaultSetupService(this.crypto);
 
+  Future<bool> anyVaultExists() async {
+    final rows = await client.from('vaults').select('id').limit(1);
+    return (rows as List).isNotEmpty;
+  }
+
   /// Call this only when fetchUserKeys() returned null.
   Future<void> setupNewUser(String masterPassword) async {
     final userId = client.auth.currentUser!.id;

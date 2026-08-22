@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/crypto/sodium_provider.dart';
+import '../../core/crypto/secure_cache_service.dart';
 import '../../core/theme/theme_provider.dart';
 import '../vault/services/vault_setup_service.dart';
+import '../vault/services/unlock_service.dart';
 import '../../core/theme/app_theme.dart';
 
 class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
@@ -38,26 +40,45 @@ class _SetupMasterPasswordScreenState
     try {
       final crypto = await ref.read(cryptoServiceProvider.future);
       final setupService = VaultSetupService(crypto);
-      await setupService.setupIdentityOnly(_passwordController.text);
+      final hasVault = await setupService.anyVaultExists();
 
-      if (!mounted) return;
-      await showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Setup complete'),
-          content: const Text(
-            'Ask an existing family member to add you to the vault, then log back in.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('OK'),
+      if (hasVault) {
+        await setupService.setupIdentityOnly(_passwordController.text);
+
+        if (!mounted) return;
+        await showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Setup complete'),
+            content: const Text(
+              'Ask an existing family member to add you to the vault, then log back in.',
             ),
-          ],
-        ),
-      );
-      if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed('/login');
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        Navigator.of(context).pushReplacementNamed('/login');
+      } else {
+        await setupService.setupNewUser(_passwordController.text);
+
+        final unlockService = UnlockService(crypto);
+        final result = await unlockService.unlock(_passwordController.text);
+
+        await SecureCacheService().cacheSession(
+          identityKeyPair: result.identityKeyPair,
+          vaultKey: result.vaultKey,
+          vaultId: result.vaultId,
+        );
+
+        if (!mounted) return;
+        Navigator.of(context)
+            .pushReplacementNamed('/setup-pin', arguments: result);
+      }
     } catch (e) {
       setState(() => _error = 'Setup failed: $e');
     } finally {
