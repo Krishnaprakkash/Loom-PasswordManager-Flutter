@@ -154,7 +154,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     _filtered = _items.where((i) {
       final matchesQuery = _query.isEmpty || i.matches(_query);
       final matchesTags = _selectedTags.isEmpty ||
-          _selectedTags.any((tag) => i.hasTag(tag));
+          _selectedTags.every((tag) => i.hasTag(tag));
       return matchesQuery && matchesTags;
     }).toList();
   });
