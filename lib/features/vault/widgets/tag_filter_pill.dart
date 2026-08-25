@@ -2,61 +2,125 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 
 class TagFilterPill extends StatelessWidget {
-  final String? selectedTag;
+  final List<String> selectedTags;
   final List<String> availableTags;
-  final ValueChanged<String?> onChanged;
+  final ValueChanged<List<String>> onChanged;
 
   const TagFilterPill({
     super.key,
-    required this.selectedTag,
+    required this.selectedTags,
     required this.availableTags,
     required this.onChanged,
   });
 
+  Future<void> _openPicker(BuildContext context) async {
+    final result = await showDialog<List<String>>(
+      context: context,
+      builder: (ctx) => _TagFilterDialog(
+        initiallySelected: selectedTags,
+        availableTags: availableTags,
+      ),
+    );
+    if (result != null) onChanged(result);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final label = selectedTag ?? 'All';
-    return Theme(
-      data: Theme.of(context).copyWith(
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        focusColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-      ),
-      child: PopupMenuButton<String?>(
-        tooltip: '',
-        color: AppTheme.fieldBg(context),
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+    final label = selectedTags.isEmpty
+        ? 'All'
+        : selectedTags.length == 1
+            ? selectedTags.first
+            : '${selectedTags.length} tags';
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(30),
+      onTap: () => _openPicker(context),
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 110),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppTheme.fieldBg(context),
+          borderRadius: BorderRadius.circular(30),
         ),
-        offset: const Offset(0, 52),
-        onSelected: onChanged,
-        itemBuilder: (context) => [
-          const PopupMenuItem<String?>(value: null, child: Text('All')),
-          ...availableTags.map(
-            (t) => PopupMenuItem<String?>(value: t, child: Text(t)),
-          ),
-        ],
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 110),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: Theme.of(context).inputDecorationTheme.fillColor,
-            borderRadius: BorderRadius.circular(30),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(label),
-              const SizedBox(width: 4),
-              const Icon(Icons.keyboard_arrow_down, size: 20),
-            ],
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label),
+            const SizedBox(width: 4),
+            const Icon(Icons.keyboard_arrow_down, size: 20),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _TagFilterDialog extends StatefulWidget {
+  final List<String> initiallySelected;
+  final List<String> availableTags;
+
+  const _TagFilterDialog({
+    required this.initiallySelected,
+    required this.availableTags,
+  });
+
+  @override
+  State<_TagFilterDialog> createState() => _TagFilterDialogState();
+}
+
+class _TagFilterDialogState extends State<_TagFilterDialog> {
+  late Set<String> _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = Set.of(widget.initiallySelected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Filter by tag'),
+      content: SizedBox(
+        width: 320,
+        child: widget.availableTags.isEmpty
+            ? const Text('No tags yet.')
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: widget.availableTags
+                      .map((t) => CheckboxListTile(
+                            value: _selected.contains(t),
+                            title: Text(t),
+                            controlAffinity: ListTileControlAffinity.leading,
+                            onChanged: (v) {
+                              setState(() {
+                                if (v == true) {
+                                  _selected.add(t);
+                                } else {
+                                  _selected.remove(t);
+                                }
+                              });
+                            },
+                          ))
+                      .toList(),
+                ),
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => setState(() => _selected.clear()),
+          child: const Text('Reset'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(widget.initiallySelected),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_selected.toList()),
+          child: const Text('Apply'),
+        ),
+      ],
     );
   }
 }

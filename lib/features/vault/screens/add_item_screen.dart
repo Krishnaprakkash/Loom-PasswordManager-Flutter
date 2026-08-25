@@ -37,6 +37,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   final _notesCtrl = TextEditingController();
   List<String> _tags = [];
   bool _saving = false;
+  bool _revealPassword = false;
   String? _error;
 
   @override
@@ -134,8 +135,16 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
             ),
             TextField(
               controller: _passwordCtrl,
-              decoration: const InputDecoration(hintText: 'Password'),
-              obscureText: true,
+              decoration: InputDecoration(
+                hintText: 'Password',
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _revealPassword ? Icons.visibility_off : Icons.visibility,
+                  ),
+                  onPressed: () => setState(() => _revealPassword = !_revealPassword),
+                ),
+              ),
+              obscureText: !_revealPassword,
             ),
             const SizedBox(height: 20),
             const Padding(

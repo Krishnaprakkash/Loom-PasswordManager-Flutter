@@ -13,6 +13,29 @@ class AppTheme {
   static const lightFieldBg = Color(0xFFE4E4E0);
   static const lightBorder = Color(0xFFE5E5E0);
 
+  static TextTheme _withLetterSpacing(TextTheme base, double spacing) {
+  TextStyle? add(TextStyle? style) =>
+      style?.copyWith(letterSpacing: spacing);
+
+  return base.copyWith(
+    displayLarge: add(base.displayLarge),
+    displayMedium: add(base.displayMedium),
+    displaySmall: add(base.displaySmall),
+    headlineLarge: add(base.headlineLarge),
+    headlineMedium: add(base.headlineMedium),
+    headlineSmall: add(base.headlineSmall),
+    titleLarge: add(base.titleLarge),
+    titleMedium: add(base.titleMedium),
+    titleSmall: add(base.titleSmall),
+    bodyLarge: add(base.bodyLarge),
+    bodyMedium: add(base.bodyMedium),
+    bodySmall: add(base.bodySmall),
+    labelLarge: add(base.labelLarge),
+    labelMedium: add(base.labelMedium),
+    labelSmall: add(base.labelSmall),
+  );
+}
+
   static ThemeData get dark {
     return ThemeData(
       brightness: Brightness.dark,
@@ -56,7 +79,10 @@ class AppTheme {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
-      textTheme: GoogleFonts.robotoTextTheme(ThemeData.dark().textTheme),
+      textTheme: _withLetterSpacing(
+        GoogleFonts.ibmPlexMonoTextTheme(ThemeData.dark().textTheme),
+        1,
+      ),
       iconTheme: const IconThemeData(color: Colors.white70),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -106,7 +132,10 @@ class AppTheme {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
-      textTheme: GoogleFonts.robotoTextTheme(ThemeData.light().textTheme),
+      textTheme: _withLetterSpacing(
+        GoogleFonts.ibmPlexMonoTextTheme(ThemeData.light().textTheme),
+        0.5,
+      ),
       iconTheme: const IconThemeData(color: Colors.black54),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(

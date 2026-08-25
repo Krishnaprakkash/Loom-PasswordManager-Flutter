@@ -28,7 +28,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   bool _syncing = false;
   String? _error;
   UnlockResult? _unlock;
-  String? _selectedTag;
+  List<String> _selectedTags = [];
   String _query = '';
 
   @override
@@ -150,14 +150,15 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       _items.expand((i) => i.tags).toSet().toList()..sort();
 
   void _applyFilter() {
-    setState(() {
-      _filtered = _items.where((i) {
-        final matchesQuery = _query.isEmpty || i.matches(_query);
-        final matchesTag = _selectedTag == null || i.hasTag(_selectedTag!);
-        return matchesQuery && matchesTag;
-      }).toList();
-    });
-  }
+  setState(() {
+    _filtered = _items.where((i) {
+      final matchesQuery = _query.isEmpty || i.matches(_query);
+      final matchesTags = _selectedTags.isEmpty ||
+          _selectedTags.any((tag) => i.hasTag(tag));
+      return matchesQuery && matchesTags;
+    }).toList();
+  });
+}
 
   void _onSearch(String query) {
     _query = query;
@@ -233,10 +234,10 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                           ),
                           const SizedBox(width: 8),
                           TagFilterPill(
-                            selectedTag: _selectedTag,
+                            selectedTags: _selectedTags,
                             availableTags: _allTags,
-                            onChanged: (value) {
-                              setState(() => _selectedTag = value);
+                            onChanged: (tags) {
+                              setState(() => _selectedTags = tags);
                               _applyFilter();
                             },
                           ),
