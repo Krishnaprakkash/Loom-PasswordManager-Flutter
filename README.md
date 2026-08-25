@@ -8,16 +8,8 @@
 
 ---
 
-## Screenshots
+<img width="1274" height="796" alt="image" src="https://github.com/user-attachments/assets/7ecffcfd-8328-427d-8923-f39e94030428" />
 
-<!--
-  NOTE: GitHub strips <style> attributes (including border-radius) from README HTML
-  for security reasons, so corners can't be rounded via markdown/HTML alone here.
-  If you want rounded corners, pre-round them in the image file itself
-  (export as PNG with transparent rounded corners in an image editor) before uploading.
--->
-
-<img width="960" height="1104" alt="image" src="https://github.com/user-attachments/assets/e2c33315-7e02-42f2-9a9b-f167a53af342" />
 
 
 ---
