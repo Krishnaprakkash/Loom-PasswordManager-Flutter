@@ -10,8 +10,8 @@ class VaultSetupService {
   VaultSetupService(this.crypto);
 
   Future<bool> anyVaultExists() async {
-    final rows = await client.from('vaults').select('id').limit(1);
-    return (rows as List).isNotEmpty;
+  final result = await client.rpc('any_vault_exists');
+  return result as bool;
   }
 
   /// Call this only when fetchUserKeys() returned null.

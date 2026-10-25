@@ -15,7 +15,8 @@ class PinUnlockScreen extends ConsumerStatefulWidget {
   ConsumerState<PinUnlockScreen> createState() => _PinUnlockScreenState();
 }
 
-class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
+class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen>
+    with WidgetsBindingObserver {
   final _pinController = TextEditingController();
   final _focusNode = FocusNode();
   String? _error;
@@ -23,16 +24,29 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _focusNode.requestFocus();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showKeyboard());
+    Future.delayed(const Duration(milliseconds: 350), () {
+      if (mounted) _showKeyboard();
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _showKeyboard();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pinController.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _showKeyboard() {
+    _focusNode.requestFocus();
+    SystemChannels.textInput.invokeMethod('TextInput.show');
   }
 
   Future<void> _handleVerify() async {
@@ -96,9 +110,12 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
                   final mode = ref.watch(themeModeProvider);
                   return IconButton(
                     icon: Icon(
-                      mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
+                      mode == ThemeMode.dark
+                          ? Icons.light_mode
+                          : Icons.dark_mode,
                     ),
-                    onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
+                    onPressed: () =>
+                        ref.read(themeModeProvider.notifier).toggle(),
                   );
                 },
               ),
@@ -114,7 +131,7 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
                     const Text('Enter PIN', style: TextStyle(fontSize: 16)),
                     const SizedBox(height: 32),
                     GestureDetector(
-                      onTap: () => _focusNode.requestFocus(),
+                      onTap: _showKeyboard,
                       child: ValueListenableBuilder(
                         valueListenable: _pinController,
                         builder: (context, value, _) {
@@ -125,18 +142,32 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
                         },
                       ),
                     ),
-                    Offstage(
-                      offstage: true,
-                      child: TextField(
-                        controller: _pinController,
-                        focusNode: _focusNode,
-                        keyboardType: TextInputType.number,
-                        maxLength: 4,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        onChanged: _onChanged,
+                    SizedBox(
+                      width: 1,
+                      height: 1,
+                      child: Opacity(
+                        opacity: 0,
+                        child: TextField(
+                          controller: _pinController,
+                          focusNode: _focusNode,
+                          autofocus: true,
+                          keyboardType: TextInputType.number,
+                          maxLength: 4,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          decoration: const InputDecoration(
+                            counterText: '',
+                            border: InputBorder.none,
+                          ),
+                          onChanged: _onChanged,
+                        ),
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: _showKeyboard,
+                      child: const Text('Tap to open keyboard'),
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 16),
