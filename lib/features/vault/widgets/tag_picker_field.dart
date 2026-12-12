@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/decrypted_vault_item.dart';
 import '../utils/tag_utils.dart';
 
@@ -50,28 +50,19 @@ class _TagPickerFieldState extends State<TagPickerField> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.only(left: 20, bottom: 5),
-          child: Text('Tags', style: TextStyle(fontSize: 12, color: Colors.grey)),
-        ),
-        const SizedBox(height: 4),
-        InkWell(
-          onTap: _openPicker,
-          child: InputDecorator(
-            decoration: const InputDecoration(border: OutlineInputBorder()),
-            child: _tags.isEmpty
-                ? const Text('Tap to select tags')
-                : Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: _tags.map((t) => Chip(label: Text(t))).toList(),
-                  ),
-          ),
-        ),
-      ],
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: _openPicker,
+      child: InputDecorator(
+        decoration: const InputDecoration(labelText: 'Tags'),
+        child: _tags.isEmpty
+            ? const Text('Tap to select tags')
+            : Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: _tags.map((t) => Chip(label: Text(t))).toList(),
+              ),
+      ),
     );
   }
 }
@@ -120,7 +111,7 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -186,28 +177,28 @@ class _NewTagDialogState extends State<_NewTagDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('New Tag'),
+      title: const Text('New tag'),
       content: SizedBox(
         width: 400,
-        child: Column(
+        // The keyboard can leave less height than the dialog needs.
+        child: SingleChildScrollView(
+         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(bottom: 10),
-              child: Text(
-              'Tag Name',
-              style: TextStyle(fontSize: 12, color: Colors.grey)),
-            ),
             TextField(
               controller: _nameCtrl,
               decoration: const InputDecoration(
+                labelText: 'Tag name',
                 hintText: 'e.g. KP',
               ),
             ),
             const SizedBox(height: 12),
-            const Text('Also assign to:',
-                style: TextStyle(fontSize: 12, color: Colors.grey)),
+            Text('Also assign to',
+                style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            )),
             SizedBox(
               height: 200,
               child: ListView(
@@ -231,6 +222,7 @@ class _NewTagDialogState extends State<_NewTagDialog> {
               ),
             ),
           ],
+         ),
         ),
       ),
       actions: [

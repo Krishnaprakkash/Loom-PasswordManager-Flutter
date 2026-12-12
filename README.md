@@ -14,12 +14,13 @@
 
 ## Features
 
-- Shared family vault — every member sees every item, no roles or permissions
+- Shared family vault — every member sees every item; only admins can invite people
+- No email or account to create — just a name and a master password
 - End-to-end encryption — the server never sees a plaintext password
-- Two-layer unlock — a master password (rare) and a 4-digit PIN (daily use)
+- Two-layer unlock — a master password (rare) and your phone's screen lock (daily use)
 - Offline-first — full read/write access with no internet connection, syncs automatically when back online
 - Tags — organize items with `@tag` labels, create new tags and bulk-assign them, filter by tag
-- Add Family Member flow — invite others by email once they've set up their own account
+- Invite codes — a member generates a single-use code, valid for 24 hours, and the new member types it in
 - Encrypted manual backup — export/import your whole vault as one encrypted file
 - Manual sync button, in addition to automatic background sync
 - Dark and light themes with a one-tap toggle
@@ -54,11 +55,11 @@ Loom needs its own Supabase project — this repo does not include a shared back
 
 Go to [supabase.com/dashboard](https://supabase.com/dashboard) and create a new project. Note your project's URL and anon/public key — you'll need both shortly (**Project Settings → API**).
 
-### 2. Disable public sign-ups
+### 2. Enable anonymous sign-ins
 
-Loom expects accounts to be created manually by a family admin, not via public self-signup.
+In your Supabase dashboard, under **Authentication**, turn on both "Allow new users to sign up" and "Allow anonymous sign-ins", and turn off the **Email** provider. Consider enabling rate limits or CAPTCHA protection. (The app doesn't send a CAPTCHA token, so leave CAPTCHA off unless you add one.)
 
-In your Supabase dashboard: **Authentication → Settings**, turn off "Allow new users to sign up."
+A new anonymous account can't see anything until it redeems an invite code.
 
 ### 3. Run the schema
 
@@ -77,11 +78,7 @@ In the project root, create a file named `env.json` (this file is gitignored —
 
 Use the **anon/public key** here, never the `service_role` key. The anon key is safe to compile into a client app — Row Level Security policies (already set up by the schema script) are what actually enforce access control, not secrecy of this key.
 
-### 5. Create your first account
-
-In your Supabase dashboard: **Authentication → Users → Add user**. Enter an email and password, and tick **Auto Confirm**. This is the account you'll sign in with first — running the app for the first time against a brand-new project will automatically create the shared vault and make this account its first member.
-
-### 6. Run the app
+### 5. Run the app
 
 ```bash
 flutter pub get
@@ -90,16 +87,43 @@ flutter run -d <device> --dart-define-from-file=env.json
 
 Replace `<device>` with `linux`, `windows`, or a connected Android device ID (see `flutter devices`).
 
+The first device to run against a fresh project creates the shared vault and becomes its admin.
+
 ---
 
 ## Adding more family members
 
-1. Create their Supabase Auth account manually (same as step 5 above — public sign-up is disabled by design).
-2. They install the app and log in. They'll complete their own master password + PIN setup, then see a message asking them to wait to be added.
-3. An **existing** vault member opens the app, taps the "add member" icon, and enters the new person's email.
-4. The new member logs in again — they now have full access to the shared vault.
+1. They install the app, then enter their name and a master password.
+2. An **admin** opens "Invite Family Member" and generates a code.
+3. The new member types in the code and has full access to the shared vault.
 
-No one can access vault data until an existing member explicitly adds them. This manual step is the entire approval process — there's no separate invite/accept system.
+The server never sees the code, only a hash of a key derived from it.
+
+Admins can make other members admins. Keep at least two, so one can let the other back in.
+
+## Lost phone or forgotten master password
+
+There is no account recovery. Reset the device (or reinstall), choose a master password, and redeem a new code from an admin. If every admin is locked out, promote someone in the Supabase SQL editor:
+
+```sql
+update vault_members set role = 'admin' where user_id = '<id>';
+```
+
+The ID is shown in the app under **Settings → About this device**.
+
+## Upgrading from email sign-in
+
+1. Turn on anonymous sign-ins (step 2 above), but leave the Email provider on until everyone has moved.
+2. Run [`supabase/anonymous_auth.sql`](./supabase/anonymous_auth.sql) in the SQL editor. Run it once.
+3. Make your own email account the admin:
+   ```sql
+   update vault_members set role = 'admin'
+   where user_id = (select id from auth.users where email = '<your email>');
+   ```
+4. Update the app. Existing sessions keep working.
+5. The admin moves first: turn on "Join as admin", generate a code and write it down, then **Settings → Reset This Device**, set a master password and redeem the code.
+6. The admin generates a code for each other member, who updates, resets their device and redeems it.
+7. Once **everyone** has moved, delete the old email accounts and turn off the Email provider. Do not delete them earlier.
 
 ---
 
@@ -138,7 +162,7 @@ lib/
 │   ├── network/      # Supabase config
 │   └── theme/        # light/dark themes
 ├── features/
-│   ├── auth/         # login, master password, PIN setup/unlock
+│   ├── auth/         # login, master password, device unlock, join vault
 │   └── vault/
 │       ├── models/
 │       ├── repositories/

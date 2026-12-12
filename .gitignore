@@ -44,5 +44,32 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Secrets and local environment files
 env.json
+env.*.json
+!env.example.json
+.env
+.env.*
+key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# Android build output and caches
+/android/build/
+/android/.gradle/
+/android/.kotlin/
+.kotlin/
+local.properties
+*.apk
+*.aab
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Local Claude Code settings
+.claude/settings.local.json
+CLAUDE.local.md
 

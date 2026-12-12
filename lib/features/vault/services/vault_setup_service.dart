@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:sodium/sodium_sumo.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/crypto/crypto_service.dart';
 import 'package:uuid/uuid.dart';
@@ -52,11 +53,12 @@ class VaultSetupService {
       'vault_id': vaultId,
       'user_id': userId,
       'wrapped_vault_key': base64Encode(sealed),
+      'role': 'admin',
     });
   }
 
   /// For family members joining an EXISTING vault. No vault is created.
-  Future<void> setupIdentityOnly(String masterPassword) async {
+  Future<KeyPair> setupIdentityOnly(String masterPassword) async {
     final userId = client.auth.currentUser!.id;
 
     final salt = crypto.generateSalt();
@@ -72,5 +74,7 @@ class VaultSetupService {
       'private_key_nonce': base64Encode(wrapped.nonce),
       'kdf_salt': base64Encode(salt),
     });
+
+    return identityKeyPair;
   }
 }

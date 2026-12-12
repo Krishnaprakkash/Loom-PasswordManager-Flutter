@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:password_vault/core/theme/theme_provider.dart';
 import '../../core/crypto/sodium_provider.dart';
 import '../vault/services/unlock_service.dart';
-import '../../core/crypto/secure_cache_service.dart';
+import '../../core/auth/device_auth_service.dart';
 import '../../core/theme/app_theme.dart';
+import 'auth_scaffold.dart';
+import '../../core/widgets/loom_logo.dart';
+import 'reset_device.dart';
 
 class UnlockScreen extends ConsumerStatefulWidget {
   const UnlockScreen({super.key});
@@ -29,22 +31,20 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       final unlockService = UnlockService(crypto);
       final result = await unlockService.unlock(_passwordController.text);
 
-      final cache = SecureCacheService();
-      await cache.cacheSession(
-        identityKeyPair: result.identityKeyPair,
-        vaultKey: result.vaultKey,
-        vaultId: result.vaultId,
-      );
+      await DeviceAuthService().cacheIfProtected(result);
 
       if (!mounted) return;
-      if (await cache.hasPin()) {
-        Navigator.of(context).pushReplacementNamed('/vault', arguments: result);
-      } else {
-        Navigator.of(context)
-            .pushReplacementNamed('/setup-pin', arguments: result);
-      }
+      Navigator.of(context).pushReplacementNamed('/vault', arguments: result);
+    } on NotVaultMemberException catch (e) {
+      if (!mounted) return;
+      Navigator.of(context)
+          .pushReplacementNamed('/join-vault', arguments: e.identityKeyPair);
     } catch (e) {
-      setState(() => _error = 'Incorrect password.');
+      debugPrint('Unlock failed: $e');
+      if (mounted) {
+        setState(() => _error =
+            'Couldn’t unlock. Check your master password and connection.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -58,62 +58,45 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Consumer(
-                builder: (context, ref, _) {
-                  final mode = ref.watch(themeModeProvider);
-                  return IconButton(
-                    icon: Icon(
-                      mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
-                    ),
-                    onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Loom', style: AppTheme.logoStyle(context)),
-                    const Text('Unlock Vault', style: TextStyle(fontSize: 22)),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: _passwordController,
-                      decoration: const InputDecoration(hintText: 'Master Password'),
-                      obscureText: true,
-                      onSubmitted: (_) => _handleUnlock(),
-                    ),
-                    const SizedBox(height: 24),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Text(
-                          _error!,
-                          style: const TextStyle(color: Colors.red),
-                        ),
-                      ),
-                    _loading
-                        ? const CircularProgressIndicator()
-                        : ElevatedButton(
-                            onPressed: _handleUnlock,
-                            child: const Text('Unlock'),
-                          ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+    final theme = Theme.of(context);
+    return AuthScaffold(
+      children: [
+        const LoomLogo(),
+        const SizedBox(height: 16),
+        AppTheme.logo(context),
+        Text('Unlock vault', style: const TextStyle(fontSize: 22)),
+        const SizedBox(height: 20),
+        TextField(
+          controller: _passwordController,
+          decoration: const InputDecoration(labelText: 'Master password'),
+          obscureText: true,
+          onSubmitted: (_) => _handleUnlock(),
         ),
-      ),
+        const SizedBox(height: 24),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+        _loading
+            ? const CircularProgressIndicator()
+            : ElevatedButton(
+                onPressed: _handleUnlock,
+                child: const Text('Unlock'),
+              ),
+        const SizedBox(height: 16),
+        TextButton(
+          onPressed: _loading ? null : () => confirmAndResetDevice(context),
+          child: const Text(
+            'Forgot password? Reset this device',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
     );
   }
 }

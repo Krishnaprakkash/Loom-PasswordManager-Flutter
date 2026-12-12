@@ -1,11 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/crypto/sodium_provider.dart';
-import '../../core/crypto/secure_cache_service.dart';
-import '../../core/theme/theme_provider.dart';
+import '../../core/auth/device_auth_service.dart';
 import '../vault/services/vault_setup_service.dart';
 import '../vault/services/unlock_service.dart';
 import '../../core/theme/app_theme.dart';
+import 'auth_scaffold.dart';
+import '../../core/widgets/loom_logo.dart';
 
 class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
   const SetupMasterPasswordScreen({super.key});
@@ -17,12 +19,18 @@ class SetupMasterPasswordScreen extends ConsumerStatefulWidget {
 
 class _SetupMasterPasswordScreenState
     extends ConsumerState<SetupMasterPasswordScreen> {
+  final _nameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
   bool _loading = false;
   String? _error;
 
   Future<void> _handleSetup() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Enter your name.');
+      return;
+    }
     if (_passwordController.text.length < 12) {
       setState(() => _error = 'Master password must be at least 12 characters.');
       return;
@@ -38,49 +46,36 @@ class _SetupMasterPasswordScreenState
     });
 
     try {
+      await Supabase.instance.client.auth
+          .updateUser(UserAttributes(data: {'display_name': name}));
       final crypto = await ref.read(cryptoServiceProvider.future);
       final setupService = VaultSetupService(crypto);
       final hasVault = await setupService.anyVaultExists();
 
       if (hasVault) {
-        await setupService.setupIdentityOnly(_passwordController.text);
+        final identityKeyPair =
+            await setupService.setupIdentityOnly(_passwordController.text);
 
         if (!mounted) return;
-        await showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Setup complete'),
-            content: const Text(
-              'Ask an existing family member to add you to the vault, then log back in.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
-        if (!mounted) return;
-        Navigator.of(context).pushReplacementNamed('/login');
+        Navigator.of(context)
+            .pushReplacementNamed('/join-vault', arguments: identityKeyPair);
       } else {
         await setupService.setupNewUser(_passwordController.text);
 
         final unlockService = UnlockService(crypto);
         final result = await unlockService.unlock(_passwordController.text);
 
-        await SecureCacheService().cacheSession(
-          identityKeyPair: result.identityKeyPair,
-          vaultKey: result.vaultKey,
-          vaultId: result.vaultId,
-        );
+        await DeviceAuthService().cacheIfProtected(result);
 
         if (!mounted) return;
-        Navigator.of(context)
-            .pushReplacementNamed('/setup-pin', arguments: result);
+        Navigator.of(context).pushReplacementNamed('/vault', arguments: result);
       }
     } catch (e) {
-      setState(() => _error = 'Setup failed: $e');
+      debugPrint('Setup failed: $e');
+      if (mounted) {
+        setState(() =>
+            _error = 'Setup failed. Check your connection and try again.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -88,6 +83,7 @@ class _SetupMasterPasswordScreenState
 
   @override
   void dispose() {
+    _nameController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -95,77 +91,65 @@ class _SetupMasterPasswordScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Consumer(
-                builder: (context, ref, _) {
-                  final mode = ref.watch(themeModeProvider);
-                  return IconButton(
-                    icon: Icon(
-                      mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
-                    ),
-                    onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Loom', style: AppTheme.logoStyle(context)),
-                    const Text(
-                      'Create Master Password',
-                      style: TextStyle(fontSize: 22),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'This encrypts your vault. It is never sent to the server.\n'
-                      'If you forget it, your data cannot be recovered.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _passwordController,
-                      decoration: const InputDecoration(hintText: 'Master Password'),
-                      obscureText: true,
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _confirmController,
-                      decoration: const InputDecoration(hintText: 'Confirm Password'),
-                      obscureText: true,
-                    ),
-                    const SizedBox(height: 24),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Text(
-                          _error!,
-                          style: const TextStyle(color: Colors.red),
-                        ),
-                      ),
-                    _loading
-                        ? const CircularProgressIndicator()
-                        : ElevatedButton(
-                            onPressed: _handleSetup,
-                            child: const Text('Create Vault'),
-                          ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+    final theme = Theme.of(context);
+    return AuthScaffold(
+      children: [
+        const LoomLogo(),
+        const SizedBox(height: 16),
+        AppTheme.logo(context),
+        Text(
+          'Create master password',
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 22),
         ),
-      ),
+        const SizedBox(height: 8),
+        Text(
+          'This encrypts your vault. It is never sent to the server.\n'
+          'If you forget it, your data cannot be recovered.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _nameController,
+          decoration: const InputDecoration(labelText: 'Your name'),
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _passwordController,
+          decoration: const InputDecoration(
+            labelText: 'Master password',
+            hintText: 'At least 12 characters',
+          ),
+          obscureText: true,
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _confirmController,
+          decoration: const InputDecoration(labelText: 'Confirm password'),
+          obscureText: true,
+          onSubmitted: (_) => _loading ? null : _handleSetup(),
+        ),
+        const SizedBox(height: 24),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+        _loading
+            ? const CircularProgressIndicator()
+            : ElevatedButton(
+                onPressed: _handleSetup,
+                child: const Text('Create vault'),
+              ),
+      ],
     );
   }
 }

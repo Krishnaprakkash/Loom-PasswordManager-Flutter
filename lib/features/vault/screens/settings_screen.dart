@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/backup_service.dart';
+import '../services/family_invite_service.dart';
+import '../../auth/reset_device.dart';
 import '../services/unlock_service.dart';
 import '../../../core/crypto/sodium_provider.dart';
 import '../../../core/theme/app_theme.dart';
@@ -16,27 +18,61 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _busy = false;
+  List<VaultMember>? _members;
+  final _myId = Supabase.instance.client.auth.currentUser?.id;
+  UnlockResult? _unlock;
 
-  Future<String?> _promptPassword(String title) {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_unlock == null) {
+      _unlock = ModalRoute.of(context)!.settings.arguments as UnlockResult;
+      _loadMembers(_unlock!);
+    }
+  }
+
+  Future<void> _loadMembers(UnlockResult unlock) async {
+    try {
+      final crypto = await ref.read(cryptoServiceProvider.future);
+      final members =
+          await FamilyInviteService(crypto).fetchMembers(unlock.vaultId);
+      if (mounted) setState(() => _members = members);
+    } catch (_) {
+      // Offline: the role just shows as unknown.
+    }
+  }
+
+  String get _role {
+    final me = _members?.where((m) => m.userId == _myId).firstOrNull;
+    if (me == null) return 'unknown';
+    return me.isAdmin ? 'Admin' : 'Member';
+  }
+
+  Future<void> _reset() async {
+    final admins = _members?.where((m) => m.isAdmin).toList();
+    final onlyAdmin =
+        admins != null && admins.length == 1 && admins.first.userId == _myId;
+    await confirmAndResetDevice(
+      context,
+      warning: onlyAdmin
+          ? 'You are the only admin. Unless you already hold a code that joins '
+              'as admin, nobody will be able to create codes.'
+          : null,
+    );
+  }
+
+  Future<String?> _promptPassword(String action) {
     final ctrl = TextEditingController();
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Text(title)
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: ctrl,
-              obscureText: true,
-              autofocus: true,
-              decoration: const InputDecoration(hintText: 'Enter password'),
-            ),
-          ],
+        title: const Text('Confirm master password'),
+        content: TextField(
+          controller: ctrl,
+          obscureText: true,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Master password'),
+          onSubmitted: (value) => Navigator.of(ctx).pop(value),
         ),
         actions: [
           TextButton(
@@ -45,7 +81,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Confirm'),
+            child: Text(action),
           ),
         ],
       ),
@@ -58,8 +94,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _export(UnlockResult unlock) async {
-    final password =
-        await _promptPassword('Confirm Master Password to Export');
+    final password = await _promptPassword('Export');
     if (password == null || password.isEmpty) return;
     setState(() => _busy = true);
     try {
@@ -68,14 +103,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           .exportBackup(password: password, unlock: unlock);
       _showMessage('Backup saved to $path');
     } catch (e) {
-      _showMessage('Export failed: $e');
+      debugPrint('Export failed: $e');
+      if (!e.toString().contains('cancelled')) {
+        _showMessage('Export failed. Choose another location and try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _import(UnlockResult unlock) async {
-    final password = await _promptPassword('Confirm Master Password to Import');
+    final password = await _promptPassword('Import');
     if (password == null || password.isEmpty) return;
     setState(() => _busy = true);
     try {
@@ -84,73 +122,111 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           .importBackup(password: password, unlock: unlock);
       _showMessage('Imported $count item(s)');
     } catch (e) {
-      _showMessage('Import failed: $e');
+      debugPrint('Import failed: $e');
+      if (e.toString().contains('Wrong password')) {
+        _showMessage('Import failed. Check the password and the backup file.');
+      } else if (!e.toString().contains('cancelled')) {
+        _showMessage('Import failed. Choose a Loom backup file and try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _logout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text(
-          'You will need your master password to unlock again on this device.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Log out', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
+  Future<void> _lock() async {
     await SecureCacheService().clearSession();
-    await Supabase.instance.client.auth.signOut();
-
     if (mounted) {
-      Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil('/unlock', (route) => false);
     }
+  }
+
+  Future<void> _inviteMembers(UnlockResult unlock) async {
+    await Navigator.of(context)
+        .pushNamed('/add-family-member', arguments: unlock);
+    // Roles may have changed there.
+    if (mounted) await _loadMembers(unlock);
   }
 
   @override
   Widget build(BuildContext context) {
     final unlock =
         ModalRoute.of(context)!.settings.arguments as UnlockResult;
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: _busy
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                children: [
-                  _SettingsTile(
-                    icon: Icons.upload_file,
-                    label: 'Export Encrypted Backup',
-                    onTap: () => _export(unlock),
-                  ),
-                  const SizedBox(height: 12),
-                  _SettingsTile(
-                    icon: Icons.download,
-                    label: 'Import Encrypted Backup',
-                    onTap: () => _import(unlock),
-                  ),
-                  const SizedBox(height: 12),
-                  _SettingsTile(
-                    icon: Icons.logout,
-                    label: 'Log Out',
-                    onTap: _logout,
-                  ),
-                ],
-              ),
+      body: _busy
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const _SectionHeader('Backup'),
+                _SettingsTile(
+                  icon: Icons.upload_file,
+                  label: 'Export encrypted backup',
+                  onTap: () => _export(unlock),
+                ),
+                const SizedBox(height: 12),
+                _SettingsTile(
+                  icon: Icons.download,
+                  label: 'Import encrypted backup',
+                  onTap: () => _import(unlock),
+                ),
+                const _SectionHeader('Vault'),
+                _SettingsTile(
+                  icon: Icons.person_add,
+                  label: 'Invite members',
+                  onTap: () => _inviteMembers(unlock),
+                ),
+                const SizedBox(height: 12),
+                _SettingsTile(
+                  icon: Icons.lock,
+                  label: 'Lock',
+                  onTap: _lock,
+                ),
+                const _SectionHeader('Danger zone'),
+                _SettingsTile(
+                  icon: Icons.restart_alt,
+                  label: 'Reset this device',
+                  color: theme.colorScheme.error,
+                  onTap: _reset,
+                ),
+                const SizedBox(height: 24),
+                ExpansionTile(
+                  title: Text('Device info', style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
+                  shape: const Border(),
+                  children: [
+                    SelectableText(
+                      'Role: $_role\nID: $_myId',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+
+  const _SectionHeader(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: TextStyle(
+              fontSize: 13,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+        ),
       ),
     );
   }
@@ -160,11 +236,13 @@ class _SettingsTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color? color;
 
   const _SettingsTile({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.color,
   });
 
   @override
@@ -179,10 +257,19 @@ class _SettingsTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
-              Icon(icon, size: 22),
+              Icon(icon, size: 22, color: color),
               const SizedBox(width: 12),
-              Expanded(child: Text(label, style: const TextStyle(fontSize: 15))),
-              const Icon(Icons.chevron_right, size: 20, color: Colors.grey),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(fontSize: 15, color: color),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),

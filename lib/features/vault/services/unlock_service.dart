@@ -10,6 +10,12 @@ class UnlockResult {
   UnlockResult(this.identityKeyPair, this.vaultKey, this.vaultId);
 }
 
+/// The master password is right, but the user hasn't joined the vault yet.
+class NotVaultMemberException implements Exception {
+  final KeyPair identityKeyPair;
+  NotVaultMemberException(this.identityKeyPair);
+}
+
 class UnlockService {
   final CryptoService crypto;
   final SupabaseClient client = Supabase.instance.client;
@@ -44,7 +50,9 @@ class UnlockService {
         .from('vault_members')
         .select()
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
+
+    if (memberRow == null) throw NotVaultMemberException(identityKeyPair);
 
     final vaultKey = crypto.unsealVaultKey(
       base64Decode(memberRow['wrapped_vault_key']),

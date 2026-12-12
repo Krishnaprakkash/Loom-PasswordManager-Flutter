@@ -3,8 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class AuthRepository {
   final SupabaseClient _client = Supabase.instance.client;
 
-  Future<void> signIn(String email, String password) async {
-    await _client.auth.signInWithPassword(email: email, password: password);
+  /// Keeps the existing session, or starts a new anonymous one.
+  Future<void> ensureSignedIn() async {
+    if (_client.auth.currentSession != null) return;
+    await _client.auth.signInAnonymously();
   }
 
   String get userId => _client.auth.currentUser!.id;

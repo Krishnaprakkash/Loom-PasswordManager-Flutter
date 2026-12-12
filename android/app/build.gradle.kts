@@ -53,6 +53,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // local_auth needs an AppCompat launch theme.
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}
+
 flutter {
     source = "../.."
 }

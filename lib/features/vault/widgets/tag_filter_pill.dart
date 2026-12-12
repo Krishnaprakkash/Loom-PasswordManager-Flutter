@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_theme.dart';
 
 class TagFilterPill extends StatelessWidget {
@@ -32,23 +32,34 @@ class TagFilterPill extends StatelessWidget {
             ? selectedTags.first
             : '${selectedTags.length} tags';
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(30),
-      onTap: () => _openPicker(context),
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 110),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppTheme.fieldBg(context),
-          borderRadius: BorderRadius.circular(30),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label),
-            const SizedBox(width: 4),
-            const Icon(Icons.keyboard_arrow_down, size: 20),
-          ],
+    return Semantics(
+      button: true,
+      label: 'Filter by tag',
+      child: Material(
+        color: AppTheme.fieldBg(context),
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => _openPicker(context),
+          child: Container(
+            constraints: const BoxConstraints(
+              minWidth: 110,
+              maxWidth: 160,
+              minHeight: 48,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(label, overflow: TextOverflow.ellipsis),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.keyboard_arrow_down, size: 20),
+              ],
+            ),
+          ),
         ),
       ),
     );

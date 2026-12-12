@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:password_vault/features/vault/widgets/tag_filter_pill.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,7 +10,8 @@ import '../services/vault_sync_service.dart';
 import '../widgets/vault_item_card.dart';
 import '../../../core/crypto/sodium_provider.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/theme_provider.dart';
+import '../../../core/widgets/button_spinner.dart';
+import '../../../core/widgets/theme_toggle_button.dart';
 import 'edit_item_screen.dart';
 import 'add_item_screen.dart';
 
@@ -30,6 +31,13 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   UnlockResult? _unlock;
   List<String> _selectedTags = [];
   String _query = '';
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -126,7 +134,10 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: Text(
+              'Delete',
+              style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -165,43 +176,101 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     _applyFilter();
   }
 
+  void _retry() {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    _load(_unlock!);
+  }
+
+  void _clearFilters() {
+    _searchCtrl.clear();
+    _query = '';
+    _selectedTags = [];
+    _applyFilter();
+  }
+
+  Future<void> _addItem() async {
+    final saved = await Navigator.of(context).pushNamed(
+      '/add-item',
+      arguments: AddItemArgs(
+        unlock: _unlock!,
+        availableTags: _allTags,
+        allItems: _items,
+      ),
+    );
+    if (saved == true) _load(_unlock!);
+  }
+
+  Future<void> _editItem(DecryptedVaultItem item) async {
+    final saved = await Navigator.of(context).pushNamed(
+      '/edit-item',
+      arguments: EditItemArgs(
+        item: item,
+        unlock: _unlock!,
+        availableTags: _allTags,
+        allItems: _items,
+      ),
+    );
+    if (saved == true) _load(_unlock!);
+  }
+
+  Widget _buildList() {
+    if (_filtered.isNotEmpty) {
+      return ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        // Room for the add button, so it never covers the last card.
+        padding: const EdgeInsets.only(bottom: 88),
+        itemCount: _filtered.length,
+        itemBuilder: (context, i) {
+          final item = _filtered[i];
+          return VaultItemCard(
+            // Keeps expanded and revealed state with its own item.
+            key: ValueKey(item.id),
+            item: item,
+            onEdit: () => _editItem(item),
+            onDelete: () => _deleteItem(item),
+          );
+        },
+      );
+    }
+    // Still a scrollable, so pull-to-refresh works on an empty vault.
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text(
+          _items.isEmpty
+              ? 'No items yet. Tap + to add your first login.'
+              : 'No matches.',
+          textAlign: TextAlign.center,
+        ),
+        if (_items.isNotEmpty)
+          Center(
+            child: TextButton(
+              onPressed: _clearFilters,
+              child: const Text('Clear filters'),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text('Loom', style: AppTheme.logoStyleSmall(context)),
         actions: [
-          Consumer(
-            builder: (context, ref, _) {
-              final mode = ref.watch(themeModeProvider);
-              return IconButton(
-                icon: Icon(
-                  mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
-                ),
-                onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
-              );
-            },
+          const ThemeToggleButton(),
+          IconButton(
+            tooltip: 'Sync',
+            icon: _syncing ? const ButtonSpinner() : const Icon(Icons.sync),
+            onPressed: _syncing || _unlock == null ? null : _sync,
           ),
           IconButton(
-            icon: _syncing
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.sync),
-            onPressed: _syncing ? null : _sync,
-          ),
-          IconButton(
-            icon: const Icon(Icons.person_add),
-            onPressed: () {
-              if (_unlock != null) {
-                Navigator.of(context)
-                    .pushNamed('/add-family-member', arguments: _unlock);
-              }
-            },
-          ),
-          IconButton(
+            tooltip: 'Settings',
             icon: const Icon(Icons.settings),
             onPressed: () {
               if (_unlock != null) {
@@ -215,16 +284,28 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Text(_error!))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_error!, textAlign: TextAlign.center),
+                      if (_unlock != null)
+                        TextButton(
+                          onPressed: _retry,
+                          child: const Text('Retry'),
+                        ),
+                    ],
+                  ),
+                )
               : Column(
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(12),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: TextField(
+                              controller: _searchCtrl,
                               decoration: const InputDecoration(
                                 hintText: 'Search items',
                                 prefixIcon: Icon(Icons.search),
@@ -245,50 +326,20 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                       ),
                     ),
                     Expanded(
-                      child: _filtered.isEmpty
-                          ? const Center(child: Text('No items'))
-                          : ListView.builder(
-                              itemCount: _filtered.length,
-                              itemBuilder: (context, i) {
-                                final item = _filtered[i];
-                                return VaultItemCard(
-                                  item: item,
-                                  onEdit: () async {
-                                    final saved =
-                                        await Navigator.of(context).pushNamed(
-                                      '/edit-item',
-                                      arguments: EditItemArgs(
-                                        item: item,
-                                        unlock: _unlock!,
-                                        availableTags: _allTags,
-                                        allItems: _items,
-                                      ),
-                                    );
-                                    if (saved == true && _unlock != null) {
-                                      _load(_unlock!);
-                                    }
-                                  },
-                                  onDelete: () => _deleteItem(item),
-                                );
-                              },
-                            ),
+                      child: RefreshIndicator(
+                        onRefresh: _sync,
+                        child: _buildList(),
+                      ),
                     ),
                   ],
                 ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final saved = await Navigator.of(context).pushNamed(
-            '/add-item',
-            arguments: AddItemArgs(
-              unlock: _unlock!,
-              availableTags: _allTags,
-              allItems: _items,
+      floatingActionButton: _unlock == null
+          ? null
+          : FloatingActionButton(
+              tooltip: 'Add item',
+              onPressed: _addItem,
+              child: const Icon(Icons.add),
             ),
-          );
-          if (saved == true && _unlock != null) _load(_unlock!);
-        },
-        child: const Icon(Icons.add),
-      ),
     );
   }
 }

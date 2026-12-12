@@ -1,8 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../services/add_family_member_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/family_invite_service.dart';
 import '../services/unlock_service.dart';
 import '../../../core/crypto/sodium_provider.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/button_spinner.dart';
 
 class AddFamilyMemberScreen extends ConsumerStatefulWidget {
   const AddFamilyMemberScreen({super.key});
@@ -14,10 +18,14 @@ class AddFamilyMemberScreen extends ConsumerStatefulWidget {
 
 class _AddFamilyMemberScreenState
     extends ConsumerState<AddFamilyMemberScreen> {
-  final _emailCtrl = TextEditingController();
+  String? _code;
   bool _saving = false;
   String? _error;
-  List<String> _members = [];
+  List<VaultMember> _members = [];
+  bool _grantAdmin = false;
+  final _myId = Supabase.instance.client.auth.currentUser?.id;
+
+  bool get _isAdmin => _members.any((m) => m.userId == _myId && m.isAdmin);
   bool _loadingMembers = true;
   UnlockResult? _unlock;
 
@@ -30,110 +38,179 @@ class _AddFamilyMemberScreenState
     }
   }
 
-  @override
-  void dispose() {
-    _emailCtrl.dispose();
-    super.dispose();
-  }
-
   Future<void> _loadMembers(UnlockResult unlock) async {
     try {
       final crypto = await ref.read(cryptoServiceProvider.future);
-      final service = AddFamilyMemberService(crypto);
-      final emails = await service.fetchMemberEmails(unlock.vaultId);
+      final service = FamilyInviteService(crypto);
+      final members = await service.fetchMembers(unlock.vaultId);
       if (mounted) {
         setState(() {
-          _members = emails;
+          _members = members;
           _loadingMembers = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _loadingMembers = false);
+    } catch (e) {
+      debugPrint('Load members failed: $e');
+      if (mounted) {
+        setState(() {
+          _error = 'Couldn’t load members. Check your connection, then '
+              'reopen this screen.';
+          _loadingMembers = false;
+        });
+      }
     }
   }
 
-  Future<void> _add(UnlockResult unlock) async {
-    final email = _emailCtrl.text.trim();
-    if (email.isEmpty) {
-      setState(() => _error = 'Email is required');
-      return;
+  Future<void> _setRole(
+    UnlockResult unlock,
+    VaultMember member,
+    bool admin,
+  ) async {
+    setState(() => _error = null);
+    try {
+      final crypto = await ref.read(cryptoServiceProvider.future);
+      await FamilyInviteService(crypto).setMemberRole(
+        vaultId: unlock.vaultId,
+        userId: member.userId,
+        admin: admin,
+      );
+      await _loadMembers(unlock);
+    } catch (e) {
+      debugPrint('Role change failed: $e');
+      if (!mounted) return;
+      setState(() => _error = e.toString().contains('last_admin')
+          ? 'The vault needs at least one admin. Promote someone else first.'
+          : 'Couldn’t change the role. Check your connection and try again.');
     }
+  }
+
+  Future<void> _generate(UnlockResult unlock) async {
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
       final crypto = await ref.read(cryptoServiceProvider.future);
-      final service = AddFamilyMemberService(crypto);
-      await service.addMemberByEmail(
-        email: email,
+      final code = await FamilyInviteService(crypto).createInvite(
         vaultId: unlock.vaultId,
         vaultKey: unlock.vaultKey,
+        grantAdmin: _grantAdmin,
       );
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) setState(() => _code = code);
     } catch (e) {
-      setState(() => _error = e.toString());
+      debugPrint('Invite failed: $e');
+      if (mounted) {
+        setState(() => _error =
+            'Couldn’t create a code. Check your connection and try again.');
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _copy(String code) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Code copied')));
   }
 
   @override
   Widget build(BuildContext context) {
     final unlock =
         ModalRoute.of(context)!.settings.arguments as UnlockResult;
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Family Member')),
-      body: Padding(
+      appBar: AppBar(title: const Text('Invite family member')),
+      body: ListView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(left: 20, bottom: 5),
-              child: Text('Their account email', style: TextStyle(fontSize: 13, color: Colors.grey))
-            ),
-            const SizedBox(height: 4),
-            TextField(
-              controller: _emailCtrl,
-              decoration: const InputDecoration(
-                hintText: 'name@example.com',
-              ),
-              keyboardType: TextInputType.emailAddress,
-            ),
-            const SizedBox(height: 20),
-            if (_error != null) ...[
-              Text(_error!, style: const TextStyle(color: Colors.red)),
-              const SizedBox(height: 8),
-            ],
+        children: [
+          Text(
+            _loadingMembers || _isAdmin
+                ? 'Share a code with a family member, or with someone who '
+                    'needs back in. They enter it after creating their master '
+                    'password.'
+                : 'Only admins can create invite codes. Ask an admin for one.',
+            style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 20),
+          if (_code != null) ...[
             Center(
-              child: ElevatedButton(
-                onPressed: _saving ? null : () => _add(unlock),
-                child: _saving
-                    ? const CircularProgressIndicator()
-                    : const Text('Add to Vault'),
+              child: FittedBox(
+                child: SelectableText(
+                  _code!,
+                  style: AppTheme.logoStyleSmall(context),
+                ),
               ),
             ),
-            const SizedBox(height: 32),
-            const Text(
-              'Current members',
-              style: TextStyle(fontSize: 13, color: Colors.grey),
+            Text(
+              'Single use, expires in 24 hours',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
+            ),
+            Center(
+              child: TextButton.icon(
+                onPressed: () => _copy(_code!),
+                icon: const Icon(Icons.copy),
+                label: const Text('Copy code'),
+              ),
             ),
             const SizedBox(height: 8),
-            _loadingMembers
-                ? const CircularProgressIndicator()
-                : Expanded(
-                    child: ListView.builder(
-                      itemCount: _members.length,
-                      itemBuilder: (context, i) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.person),
-                        title: Text(_members[i]),
-                      ),
-                    ),
-                  ),
           ],
-        ),
+          if (_error != null) ...[
+            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+            const SizedBox(height: 8),
+          ],
+          if (_isAdmin) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Join as admin'),
+              value: _grantAdmin,
+              // A code keeps the role it was made with, so clear the old one.
+              onChanged: _saving
+                  ? null
+                  : (v) => setState(() {
+                        _grantAdmin = v;
+                        _code = null;
+                      }),
+            ),
+            Center(
+              child: ElevatedButton(
+                onPressed: _saving ? null : () => _generate(unlock),
+                child: _saving
+                    ? const ButtonSpinner()
+                    : const Text('Generate invite code'),
+              ),
+            ),
+          ],
+          const SizedBox(height: 32),
+          Text('Current members', style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 8),
+          if (_loadingMembers)
+            const Center(child: CircularProgressIndicator())
+          else
+            for (final member in _members)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.person),
+                title: Text(member.name),
+                subtitle: member.isAdmin ? const Text('Admin') : null,
+                trailing: _isAdmin
+                    ? PopupMenuButton<bool>(
+                        tooltip: 'Options for ${member.name}',
+                        onSelected: (admin) => _setRole(unlock, member, admin),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: !member.isAdmin,
+                            child: Text(member.isAdmin
+                                ? 'Remove admin'
+                                : 'Make admin'),
+                          ),
+                        ],
+                      )
+                    : null,
+              ),
+        ],
       ),
     );
   }
