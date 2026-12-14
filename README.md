@@ -93,7 +93,7 @@ The first device to run against a fresh project creates the shared vault and bec
 
 ## Adding more family members
 
-1. They install the app, then enter their name and a master password.
+1. They install the app, choose "New member? Join with an invite code", then enter their name and a master password.
 2. An **admin** opens "Invite Family Member" and generates a code.
 3. The new member types in the code and has full access to the shared vault.
 
@@ -101,9 +101,15 @@ The server never sees the code, only a hash of a key derived from it.
 
 Admins can make other members admins. Keep at least two, so one can let the other back in.
 
-## Lost phone or forgotten master password
+## New phone or reinstall
 
-There is no account recovery. Reset the device (or reinstall), choose a master password, and redeem a new code from an admin. If every admin is locked out, promote someone in the Supabase SQL editor:
+Install the app and sign in with the same name and master password. Your membership and role move to the new install. Five wrong tries lock your sign-in for 15 minutes.
+
+Members who joined before this feature must unlock with their master password once (not fingerprint) on their old install first.
+
+## Forgotten master password
+
+There is no password recovery. Reset the device (or reinstall), join as a new member, and redeem a new code from an admin. If every admin is locked out, promote someone in the Supabase SQL editor:
 
 ```sql
 update vault_members set role = 'admin' where user_id = '<id>';
@@ -124,6 +130,12 @@ The ID is shown in the app under **Settings → About this device**.
 5. The admin moves first: turn on "Join as admin", generate a code and write it down, then **Settings → Reset This Device**, set a master password and redeem the code.
 6. The admin generates a code for each other member, who updates, resets their device and redeems it.
 7. Once **everyone** has moved, delete the old email accounts and turn off the Email provider. Do not delete them earlier.
+
+---
+
+## Upgrading to password sign-in
+
+Run [`supabase/password_sign_in.sql`](./supabase/password_sign_in.sql) in the SQL editor once, then update the app.
 
 ---
 

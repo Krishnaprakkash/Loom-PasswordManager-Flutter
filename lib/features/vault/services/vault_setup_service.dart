@@ -37,6 +37,7 @@ class VaultSetupService {
       'wrapped_private_key': base64Encode(wrapped.ciphertext),
       'private_key_nonce': base64Encode(wrapped.nonce),
       'kdf_salt': base64Encode(salt),
+      'auth_hash': crypto.authHash(masterKey),
     });
 
     // 5. Create vault
@@ -73,6 +74,7 @@ class VaultSetupService {
       'wrapped_private_key': base64Encode(wrapped.ciphertext),
       'private_key_nonce': base64Encode(wrapped.nonce),
       'kdf_salt': base64Encode(salt),
+      'auth_hash': crypto.authHash(masterKey),
     });
 
     return identityKeyPair;

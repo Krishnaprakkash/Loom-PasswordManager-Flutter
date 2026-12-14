@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:sodium/sodium_sumo.dart';
 
@@ -19,6 +20,14 @@ class CryptoService {
 
   Uint8List generateSalt() =>
       sodium.randombytes.buf(sodium.crypto.pwhash.saltBytes);
+
+  /// Proves knowledge of the master password to the server, which can't
+  /// turn it back into the master key.
+  String authHash(SecureKey masterKey) =>
+      base64Encode(sodium.crypto.genericHash.call(
+        message: utf8.encode('loom-auth-v1'),
+        key: masterKey,
+      ));
 
   // ---- 2. Identity keypair (X25519) ----
   KeyPair generateIdentityKeyPair() => sodium.crypto.box.keyPair();

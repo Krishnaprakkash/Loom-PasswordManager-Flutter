@@ -25,6 +25,69 @@ class _SetupMasterPasswordScreenState
   bool _loading = false;
   String? _error;
 
+  /// Null until the server has answered.
+  bool? _vaultExists;
+  bool _joining = false;
+
+  bool get _signingIn => _vaultExists == true && !_joining;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkVault();
+  }
+
+  Future<void> _checkVault() async {
+    setState(() => _error = null);
+    try {
+      final crypto = await ref.read(cryptoServiceProvider.future);
+      final exists = await VaultSetupService(crypto).anyVaultExists();
+      if (mounted) setState(() => _vaultExists = exists);
+    } catch (e) {
+      debugPrint('Vault check failed: $e');
+      if (mounted) {
+        setState(() => _error = 'Could not connect. Check your internet.');
+      }
+    }
+  }
+
+  Future<void> _handleSignIn() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty || _passwordController.text.isEmpty) {
+      setState(() => _error = 'Enter your name and master password.');
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final crypto = await ref.read(cryptoServiceProvider.future);
+      final result = await UnlockService(crypto)
+          .signInExisting(name, _passwordController.text);
+
+      await DeviceAuthService().cacheIfProtected(result);
+
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed('/vault', arguments: result);
+    } on InvalidLoginException {
+      if (mounted) {
+        setState(() => _error = 'Name or master password is wrong, or too many '
+            'attempts. Try again later.');
+      }
+    } catch (e) {
+      debugPrint('Sign-in failed: $e');
+      if (mounted) {
+        setState(() =>
+            _error = 'Sign-in failed. Check your connection and try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _handleSetup() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
@@ -50,9 +113,7 @@ class _SetupMasterPasswordScreenState
           .updateUser(UserAttributes(data: {'display_name': name}));
       final crypto = await ref.read(cryptoServiceProvider.future);
       final setupService = VaultSetupService(crypto);
-      final hasVault = await setupService.anyVaultExists();
-
-      if (hasVault) {
+      if (_vaultExists!) {
         final identityKeyPair =
             await setupService.setupIdentityOnly(_passwordController.text);
 
@@ -92,20 +153,44 @@ class _SetupMasterPasswordScreenState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (_vaultExists == null) {
+      return AuthScaffold(
+        children: [
+          const LoomLogo(),
+          const SizedBox(height: 24),
+          if (_error == null)
+            const CircularProgressIndicator(semanticsLabel: 'Loading')
+          else ...[
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _checkVault,
+              child: const Text('Retry'),
+            ),
+          ],
+        ],
+      );
+    }
     return AuthScaffold(
       children: [
         const LoomLogo(),
         const SizedBox(height: 16),
         AppTheme.logo(context),
         Text(
-          'Create master password',
+          _signingIn
+              ? 'Sign in'
+              : _joining
+                  ? 'Join vault'
+                  : 'Create master password',
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 22),
         ),
         const SizedBox(height: 8),
         Text(
-          'This encrypts your vault. It is never sent to the server.\n'
-          'If you forget it, your data cannot be recovered.',
+          _signingIn
+              ? 'Use the name and master password you already have.'
+              : 'This encrypts your vault. It is never sent to the server.\n'
+                  'If you forget it, your data cannot be recovered.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
         ),
@@ -119,20 +204,25 @@ class _SetupMasterPasswordScreenState
         const SizedBox(height: 16),
         TextField(
           controller: _passwordController,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Master password',
-            hintText: 'At least 12 characters',
+            hintText: _signingIn ? null : 'At least 12 characters',
           ),
           obscureText: true,
-          textInputAction: TextInputAction.next,
+          textInputAction:
+              _signingIn ? TextInputAction.done : TextInputAction.next,
+          onSubmitted: (_) =>
+              _signingIn && !_loading ? _handleSignIn() : null,
         ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _confirmController,
-          decoration: const InputDecoration(labelText: 'Confirm password'),
-          obscureText: true,
-          onSubmitted: (_) => _loading ? null : _handleSetup(),
-        ),
+        if (!_signingIn) ...[
+          const SizedBox(height: 16),
+          TextField(
+            controller: _confirmController,
+            decoration: const InputDecoration(labelText: 'Confirm password'),
+            obscureText: true,
+            onSubmitted: (_) => _loading ? null : _handleSetup(),
+          ),
+        ],
         const SizedBox(height: 24),
         if (_error != null)
           Padding(
@@ -146,9 +236,30 @@ class _SetupMasterPasswordScreenState
         _loading
             ? const CircularProgressIndicator()
             : ElevatedButton(
-                onPressed: _handleSetup,
-                child: const Text('Create vault'),
+                onPressed: _signingIn ? _handleSignIn : _handleSetup,
+                child: Text(_signingIn
+                    ? 'Sign in'
+                    : _joining
+                        ? 'Continue'
+                        : 'Create vault'),
               ),
+        if (_vaultExists!) ...[
+          const SizedBox(height: 16),
+          TextButton(
+            onPressed: _loading
+                ? null
+                : () => setState(() {
+                      _joining = !_joining;
+                      _error = null;
+                    }),
+            child: Text(
+              _joining
+                  ? 'Already a member? Sign in'
+                  : 'New member? Join with an invite code',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
       ],
     );
   }
