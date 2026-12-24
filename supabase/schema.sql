@@ -46,6 +46,13 @@ alter table vault_members force row level security;
 alter table vault_items enable row level security;
 alter table vault_items force row level security;
 
+-- ---- Table privileges (RLS only filters rows) ----
+
+grant select, insert, update on user_keys to authenticated;
+grant select, insert on vaults to authenticated;
+grant select, insert, delete on vault_members to authenticated;
+grant select, insert, update, delete on vault_items to authenticated;
+
 -- ---- Helper function: is_vault_member ----
 
 create or replace function is_vault_member(p_vault_id uuid)
@@ -180,6 +187,8 @@ create table vault_invites (
 
 alter table vault_invites enable row level security;
 alter table vault_invites force row level security;
+
+grant insert on vault_invites to authenticated;
 
 create policy "member can create an invite"
 on vault_invites for insert

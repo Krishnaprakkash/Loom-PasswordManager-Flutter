@@ -19,6 +19,9 @@ create table vault_invites (
 alter table vault_invites enable row level security;
 alter table vault_invites force row level security;
 
+-- RLS only filters rows; the role also needs the table privilege.
+grant insert on vault_invites to authenticated;
+
 create policy "member can create an invite"
 on vault_invites for insert
 with check (is_vault_member(vault_id) and created_by = auth.uid());
